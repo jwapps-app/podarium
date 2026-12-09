@@ -8,6 +8,7 @@ issuing byte-range requests, and a server that answers them with 200 breaks scru
 from __future__ import annotations
 
 import re
+import time
 from email.utils import formatdate
 from pathlib import Path
 
@@ -143,6 +144,57 @@ def _serve_local(path: Path, request: Request, media_type: str) -> Response:
     )
 
 
+# Where an enclosure's address led the last time it was followed, and until when that is
+# worth believing.
+#
+# An enclosure address is rarely the file's. It is a chain of measurement hosts, each
+# answering with a redirect to the next, and a player does not ask for an episode once: it
+# asks for two bytes, then the file, then again from wherever a seek lands. Following the
+# chain for every one of those put the slowest host in it in front of each request -- one
+# that took six seconds to say "302" made an episode take most of a minute to start, and
+# one that timed out now and then made it not start at all. The chain is followed once
+# and the file's own address is used for the requests that come after.
+#
+# Short-lived, because the address at the end is often signed and expires, and small,
+# because it is only worth having for what is being listened to now.
+RESOLVED_FOR_SECONDS = 600
+RESOLVED_LIMIT = 64
+_resolved: dict[str, tuple[str, float]] = {}
+
+
+def _resolved_address(enclosure_url: str) -> str | None:
+    held = _resolved.get(enclosure_url)
+    if held is None:
+        return None
+    if held[1] < time.monotonic():
+        del _resolved[enclosure_url]
+        return None
+    return held[0]
+
+
+def _remember_address(enclosure_url: str, final_url: str) -> None:
+    if final_url == enclosure_url:
+        return
+    while len(_resolved) >= RESOLVED_LIMIT:
+        del _resolved[next(iter(_resolved))]
+    _resolved[enclosure_url] = (final_url, time.monotonic() + RESOLVED_FOR_SECONDS)
+
+
+async def _open_origin(
+    client: httpx.AsyncClient, url: str, headers: dict[str, str]
+) -> httpx.Response | None:
+    """Start a streamed request, or None if it could not be had from this address."""
+    try:
+        upstream = await client.send(client.build_request("GET", url, headers=headers), stream=True)
+    except httpx.HTTPError:
+        return None
+    # 416 is an answer about the range that was asked for, not about the address.
+    if upstream.status_code >= 400 and upstream.status_code != 416:
+        await upstream.aclose()
+        return None
+    return upstream
+
+
 async def _proxy_origin(episode: Episode, request: Request, user_agent: str) -> Response:
     """Stream an undownloaded episode through this server.
 
@@ -155,13 +207,28 @@ async def _proxy_origin(episode: Episode, request: Request, user_agent: str) -> 
         headers["Range"] = range_header
 
     client = build_client(user_agent)
-    try:
-        upstream = await client.send(
-            client.build_request("GET", episode.enclosure_url, headers=headers), stream=True
-        )
-    except httpx.HTTPError as exc:
-        await client.aclose()
-        raise HTTPException(status.HTTP_502_BAD_GATEWAY, detail=f"Upstream fetch failed: {exc}") from exc
+    upstream = None
+    # The remembered address first. It goes through the same client as any other, so the
+    # private-address guard applies to it exactly as it did when it was first reached.
+    if known := _resolved_address(episode.enclosure_url):
+        upstream = await _open_origin(client, known, headers)
+        if upstream is None:
+            # Expired, or moved: forget it and ask from the top, as if it were never held.
+            _resolved.pop(episode.enclosure_url, None)
+
+    if upstream is None:
+        try:
+            upstream = await client.send(
+                client.build_request("GET", episode.enclosure_url, headers=headers), stream=True
+            )
+        except httpx.HTTPError as exc:
+            await client.aclose()
+            raise HTTPException(
+                status.HTTP_502_BAD_GATEWAY,
+                detail=f"Upstream fetch failed: {type(exc).__name__} {exc}".rstrip(),
+            ) from exc
+        if upstream.status_code < 400:
+            _remember_address(episode.enclosure_url, str(upstream.url))
 
     if upstream.status_code >= 400:
         await upstream.aclose()
