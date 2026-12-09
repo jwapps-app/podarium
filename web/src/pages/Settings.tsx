@@ -271,7 +271,13 @@ function GlobalSettings({ initial }: { initial: GlobalValues }) {
   const [interval, setInterval] = useState(String(initial.refresh_interval_minutes));
   const [userAgent, setUserAgent] = useState(initial.user_agent);
   const [rate, setRate] = useState(String(initial.default_playback_rate));
-  const [autoDownload, setAutoDownload] = useState(String(initial.global_auto_download_count));
+  // Two settings to the person, one number to the server: zero is "stream on demand".
+  const [fetchMode, setFetchMode] = useState<"auto" | "demand">(
+    initial.global_auto_download_count > 0 ? "auto" : "demand",
+  );
+  const [autoDownload, setAutoDownload] = useState(
+    String(initial.global_auto_download_count > 0 ? initial.global_auto_download_count : 5),
+  );
   const [trimSilence, setTrimSilence] = useState(initial.global_trim_silence);
   const [normalize, setNormalize] = useState(initial.global_normalize_audio);
   const [skipSponsors, setSkipSponsors] = useState(initial.global_skip_sponsor_chapters);
@@ -303,7 +309,8 @@ function GlobalSettings({ initial }: { initial: GlobalValues }) {
       refresh_interval_minutes: Math.max(1, Number(interval) || 60),
       user_agent: userAgent.trim() || initial.user_agent,
       default_playback_rate: Number(rate) || 1,
-      global_auto_download_count: Math.max(0, Number(autoDownload) || 0),
+      global_auto_download_count:
+        fetchMode === "demand" ? 0 : Math.max(1, Number(autoDownload) || 1),
       global_trim_silence: trimSilence,
       global_normalize_audio: normalize,
       global_skip_sponsor_chapters: skipSponsors,
@@ -357,21 +364,35 @@ function GlobalSettings({ initial }: { initial: GlobalValues }) {
         </div>
       </div>
 
-      <div className="field">
-        <label htmlFor="global-auto">Auto-download newest</label>
-        <input
-          id="global-auto"
-          type="number"
-          min={0}
-          value={autoDownload}
-          onChange={(event) => setAutoDownload(event.target.value)}
-        />
-        <div className="field-hint">
-          How many recent episodes to keep on disk for every show that does not set its
-          own. This is a target, not a floor: lowering it removes the excess, and 0
-          reclaims everything auto-download fetched. Queued episodes and anything you
-          downloaded by hand are never removed. Mind the disk on shows with long episodes.
+      <div className="field-row">
+        <div className="field">
+          <label htmlFor="global-fetch">New episodes</label>
+          <select
+            id="global-fetch"
+            value={fetchMode}
+            onChange={(event) => setFetchMode(event.target.value as "auto" | "demand")}
+          >
+            <option value="auto">Download automatically</option>
+            <option value="demand">Stream on demand</option>
+          </select>
         </div>
+        {fetchMode === "auto" ? (
+          <div className="field">
+            <label htmlFor="global-auto">Keep newest</label>
+            <input
+              id="global-auto"
+              type="number"
+              min={1}
+              value={autoDownload}
+              onChange={(event) => setAutoDownload(event.target.value)}
+            />
+          </div>
+        ) : null}
+      </div>
+      <div className="field-hint" style={{ marginTop: -8, marginBottom: 16 }}>
+        {fetchMode === "auto"
+          ? "For every show that does not set its own: that many recent episodes are downloaded as they arrive, and trimmed and levelled if those are on. A target, not a floor: lowering it removes the excess. Mind the disk on shows with long episodes."
+          : "For every show that does not set its own: new episodes are listed but nothing is downloaded. Playing one streams it through this server from the publisher, untrimmed, and writes nothing to disk. Switching to this removes what auto-download fetched; anything you downloaded by hand stays."}
       </div>
 
       <div className="field">

@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { Artwork } from "../components/Artwork";
-import { GripIcon, PauseIcon, PlayIcon, TrashIcon } from "../components/Icons";
+import { DownloadIcon, GripIcon, PauseIcon, PlayIcon, TrashIcon } from "../components/Icons";
 import { Empty, ErrorNotice, Loading } from "../components/Loading";
 import { api } from "../lib/api";
 import { formatDuration } from "../lib/format";
@@ -17,6 +17,8 @@ export function QueuePage() {
   const player = usePlayer();
   const actions = useEpisodeActions();
   const queryClient = useQueryClient();
+  // Downloads asked for from this page, so the row says so before the file lands.
+  const [requested, setRequested] = useState<Set<number>>(new Set());
 
   // Local mirror so a drag reorders instantly instead of waiting on the round trip.
   const [items, setItems] = useState<QueueItem[]>([]);
@@ -63,6 +65,10 @@ export function QueuePage() {
   if (error) return <ErrorNotice error={error} />;
 
   const feedTitles = new Map((feeds ?? []).map((feed) => [feed.id, feed.title]));
+  // Shows that download fetch what is queued; the rest stay streams until asked.
+  const downloads = new Map(
+    (feeds ?? []).map((feed) => [feed.id, feed.effective_auto_download_count > 0]),
+  );
 
   return (
     <>
@@ -70,7 +76,9 @@ export function QueuePage() {
         <div>
           <h1 className="page-title">Queue</h1>
           <p className="page-subtitle">
-            Queued episodes download automatically and are never deleted by retention.
+            Episodes from shows that download are fetched as they are queued; the rest
+            stream, and can be downloaded here ahead of a poor connection. Nothing queued
+            is deleted by retention.
           </p>
         </div>
         {items.length > 0 ? (
@@ -123,8 +131,10 @@ export function QueuePage() {
                   <div className="episode-meta">
                     {item.episode.downloaded ? (
                       <span className="tag tag-downloaded">downloaded</span>
-                    ) : (
+                    ) : downloads.get(item.episode.feed_id) || requested.has(item.episode_id) ? (
                       <span className="tag">queued for download</span>
+                    ) : (
+                      <span className="tag">streams</span>
                     )}
                     {item.episode.duration_seconds ? (
                       <>
@@ -155,6 +165,21 @@ export function QueuePage() {
                   >
                     ↓
                   </button>
+                  {!item.episode.downloaded &&
+                  !downloads.get(item.episode.feed_id) &&
+                  !requested.has(item.episode_id) ? (
+                    <button
+                      className="btn-icon"
+                      onClick={() => {
+                        setRequested((current) => new Set(current).add(item.episode_id));
+                        actions.download.mutate(item.episode_id);
+                      }}
+                      aria-label="Download to the server"
+                      title="Download to the server, trimmed and ready without the publisher"
+                    >
+                      <DownloadIcon />
+                    </button>
+                  ) : null}
                   <button
                     className="btn-icon"
                     onClick={() => (isCurrent ? player.toggle() : player.play(item.episode))}

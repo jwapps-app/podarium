@@ -78,6 +78,8 @@ export function FeedDetailPage() {
             {feed.effective_auto_download_count > 0
               ? ` · auto-downloading ${feed.effective_auto_download_count} newest` +
                 (feed.auto_download_count === null ? " (global)" : "")
+              : feed.effective_auto_download_count === 0
+                ? ` · streams on demand` + (feed.auto_download_count === null ? " (global)" : "")
               : null}
           </div>
 
@@ -233,9 +235,13 @@ function FeedSettings({
   saving,
   onSave,
 }: SettingsProps) {
-  // "" is inherit, which is distinct from an explicit 0.
+  // "" is inherit; otherwise download automatically or stream on demand, which the
+  // server stores as a count and as zero.
+  const [fetchMode, setFetchMode] = useState<"" | "auto" | "demand">(
+    feed.auto_download_count === null ? "" : feed.auto_download_count > 0 ? "auto" : "demand",
+  );
   const [autoDownload, setAutoDownload] = useState(
-    feed.auto_download_count === null ? "" : String(feed.auto_download_count),
+    feed.auto_download_count ? String(feed.auto_download_count) : String(globalAutoDownload || 5),
   );
   // "" is not the same as 0 here: it means inherit the global, which is a real state.
   const [mode, setMode] = useState<RetentionMode | "">(feed.retention_mode ?? "");
@@ -259,9 +265,12 @@ function FeedSettings({
   const submit = (event: React.FormEvent) => {
     event.preventDefault();
     onSave({
-      ...(autoDownload === ""
+      ...(fetchMode === ""
         ? { clear_auto_download_count: true }
-        : { auto_download_count: Math.max(0, Number(autoDownload) || 0) }),
+        : {
+            auto_download_count:
+              fetchMode === "demand" ? 0 : Math.max(1, Number(autoDownload) || 1),
+          }),
       active,
       ...(mode === "" ? { clear_retention_mode: true } : { retention_mode: mode }),
       ...(days === "" ? { clear_retention_days: true } : { retention_days: Number(days) }),
@@ -289,19 +298,34 @@ function FeedSettings({
 
       <div className="field-row">
         <div className="field">
-          <label htmlFor="auto">Auto-download newest</label>
-          <input
-            id="auto"
-            type="number"
-            min={0}
-            placeholder={
-              globalAutoDownload === undefined
+          <label htmlFor="fetch">New episodes</label>
+          <select
+            id="fetch"
+            value={fetchMode}
+            onChange={(event) => setFetchMode(event.target.value as "" | "auto" | "demand")}
+          >
+            <option value="">
+              {globalAutoDownload === undefined
                 ? "Inherit global"
-                : `Inherit global (${globalAutoDownload})`
-            }
-            value={autoDownload}
-            onChange={(event) => setAutoDownload(event.target.value)}
-          />
+                : globalAutoDownload > 0
+                  ? `Inherit global (download ${globalAutoDownload})`
+                  : "Inherit global (stream on demand)"}
+            </option>
+            <option value="auto">Download automatically</option>
+            <option value="demand">Stream on demand</option>
+          </select>
+          {fetchMode === "auto" ? (
+            <input
+              id="auto"
+              type="number"
+              min={1}
+              aria-label="How many of the newest episodes to keep downloaded"
+              title="How many of the newest episodes to keep downloaded"
+              style={{ marginTop: 6 }}
+              value={autoDownload}
+              onChange={(event) => setAutoDownload(event.target.value)}
+            />
+          ) : null}
           <div className="field-hint">
             Blank follows the global default. Keeps exactly this many recent episodes on
             disk — lowering it removes the excess, and 0 reclaims everything. Queued

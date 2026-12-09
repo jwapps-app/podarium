@@ -5,9 +5,15 @@ from sqlalchemy.orm import aliased
 
 from podarium.auth import current_user
 from podarium.db import get_session
-from podarium.models import Episode, EpisodeState, JobSource, QueueItem, User
+from podarium.models import Episode, EpisodeState, Feed, JobSource, QueueItem, User
 from podarium.schemas import QueueAddRequest, QueueItemOut, QueueOrderRequest, episode_out
-from podarium.services import compact_queue_positions, enqueue_download, without_large_text
+from podarium.services import (
+    compact_queue_positions,
+    effective_auto_download_count,
+    enqueue_download,
+    get_app_settings,
+    without_large_text,
+)
 
 router = APIRouter(prefix="/api/queue", tags=["queue"])
 
@@ -84,7 +90,12 @@ async def add_to_queue(
         await session.flush()
         await compact_queue_positions(session, user.id)
 
-    await enqueue_download(session, episode, JobSource.queue)
+    # Queueing fetches the audio only for a show that downloads. One set to stream on
+    # demand stays a stream in the queue too -- the setting exists so that nothing is
+    # written for it unasked -- and the queue offers a download for the times it is wanted.
+    feed = await session.get(Feed, episode.feed_id)
+    if feed is not None and effective_auto_download_count(feed, await get_app_settings(session)) > 0:
+        await enqueue_download(session, episode, JobSource.queue)
     await session.commit()
     return await _load_queue(session, user.id)
 
