@@ -147,6 +147,15 @@ class RefreshAllOut(BaseModel):
     failed: int
 
 
+class RefreshProgressOut(BaseModel):
+    # The pass in hand, or the last one once ``running`` is false. ``done`` counts feeds
+    # dealt with, failures included, so it reaches ``total``.
+    running: bool
+    total: int
+    done: int
+    new_episodes: int
+
+
 class FeedOut(BaseModel):
     id: int
     feed_url: str

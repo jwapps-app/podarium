@@ -1,4 +1,7 @@
+import { useQuery } from "@tanstack/react-query";
+
 import { RefreshIcon } from "./Icons";
+import { api } from "../lib/api";
 import { useFeedActions } from "../lib/queries";
 
 /** What the last check found, in the button's own words. */
@@ -12,6 +15,18 @@ export function checkedLabel(found: { new_episodes: number; failed: number }): s
 }
 
 /**
+ * What to say while the check runs. A count once the server has one to give: "Checking…"
+ * for half a minute reads as something stuck, when all that is happening is a slow
+ * publisher somewhere in a long list.
+ */
+export function checkingLabel(
+  progress: { running: boolean; total: number; done: number } | undefined,
+): string {
+  if (!progress?.running || progress.total === 0) return "Checking…";
+  return `Checking shows · ${Math.min(progress.done, progress.total)} of ${progress.total}`;
+}
+
+/**
  * Asks the server to check every show now, rather than at each one's next scheduled turn.
  * The answer stays on the button until the page is left, so a check that found nothing
  * does not look like a button that did nothing.
@@ -19,8 +34,17 @@ export function checkedLabel(found: { new_episodes: number; failed: number }): s
 export function CheckNowButton() {
   const { refreshAll } = useFeedActions();
 
+  const { data: progress } = useQuery({
+    queryKey: ["refresh-progress"],
+    queryFn: api.refreshProgress,
+    enabled: refreshAll.isPending,
+    refetchInterval: 1000,
+    gcTime: 0,
+    retry: false,
+  });
+
   const label = refreshAll.isPending
-    ? "Checking…"
+    ? checkingLabel(progress)
     : refreshAll.isError
       ? "Could not check"
       : refreshAll.data

@@ -208,6 +208,11 @@ export const api = {
       method: "POST",
     }),
 
+  refreshProgress: () =>
+    request<{ running: boolean; total: number; done: number; new_episodes: number }>(
+      "/api/feeds/refresh/status",
+    ),
+
   refreshFeed: (id: number) => request<Feed>(`/api/feeds/${id}/refresh`, { method: "POST" }),
 
   markFeedPlayed: (id: number, played: boolean) =>

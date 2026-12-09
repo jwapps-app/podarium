@@ -9,6 +9,7 @@ from podarium.auth import current_user
 from podarium.clients import podcastindex
 from podarium.clients.podcastindex import PodcastIndexUnavailable
 from podarium.db import get_session
+from podarium.jobs import refresh as refresh_job
 from podarium.jobs.refresh import apply_auto_download_window, refresh_all_feeds, refresh_feed
 from podarium.jobs.retention import purge_episode
 from podarium.models import DeletedFeed, Episode, EpisodeState, Feed, FeedState, User
@@ -17,6 +18,7 @@ from podarium.schemas import (
     FeedOut,
     FeedUpdateRequest,
     RefreshAllOut,
+    RefreshProgressOut,
     feed_out,
 )
 from podarium.services import (
@@ -366,6 +368,15 @@ async def refresh_all(user: User = Depends(current_user)) -> RefreshAllOut:
     found = await refresh_all_feeds()
     return RefreshAllOut(
         checked=found.checked, new_episodes=found.new_episodes, failed=found.failed
+    )
+
+
+@router.get("/refresh/status", response_model=RefreshProgressOut)
+async def refresh_status(user: User = Depends(current_user)) -> RefreshProgressOut:
+    """How far the check in hand has got, so a client waiting on it can say so."""
+    now = refresh_job.progress
+    return RefreshProgressOut(
+        running=now.running, total=now.total, done=now.done, new_episodes=now.new_episodes
     )
 
 

@@ -436,6 +436,26 @@ class PassResult:
         self.failed = 0
 
 
+class PassProgress:
+    """How far the pass in hand has got, for whoever is waiting on it.
+
+    A check of every show takes as long as its slowest publisher, and a spinner that
+    says nothing for half a minute reads as a server that has hung. This is what lets a
+    client say "12 of 34" instead.
+    """
+
+    __slots__ = ("running", "total", "done", "new_episodes")
+
+    def __init__(self) -> None:
+        self.running = False
+        self.total = 0
+        self.done = 0
+        self.new_episodes = 0
+
+
+progress = PassProgress()
+
+
 # One pass at a time. A check asked for by hand may land on top of the scheduled one, and
 # two fetches of the same feed both find the same episode new: one of them then fails on
 # the uniqueness of (feed, guid) and the feed is marked as broken for a fault that was ours.
@@ -498,19 +518,33 @@ async def _refresh_pass_locked(*, everything: bool) -> PassResult:
     gate = asyncio.Semaphore(REFRESH_CONCURRENCY)
 
     async def one(feed_id: int) -> tuple[str, int, bool, bool] | None:
-        async with gate, sessionmaker() as session:
-            fresh = await session.get(Feed, feed_id)
-            if fresh is None:
-                return None
-            outcome = await refresh_feed(session, fresh, user_agent=user_agent)
-            return (
-                fresh.title or fresh.feed_url,
-                outcome.new_episodes,
-                fresh.notify,
-                outcome.error is not None,
-            )
+        new_episodes = 0
+        try:
+            async with gate, sessionmaker() as session:
+                fresh = await session.get(Feed, feed_id)
+                if fresh is None:
+                    return None
+                outcome = await refresh_feed(session, fresh, user_agent=user_agent)
+                new_episodes = outcome.new_episodes
+                return (
+                    fresh.title or fresh.feed_url,
+                    outcome.new_episodes,
+                    fresh.notify,
+                    outcome.error is not None,
+                )
+        finally:
+            # Counted however it ended: a feed that failed has still been dealt with.
+            progress.done += 1
+            progress.new_episodes += new_episodes
 
-    results = await asyncio.gather(*(one(feed.id) for feed in due), return_exceptions=True)
+    progress.total, progress.done, progress.new_episodes = len(due), 0, 0
+    progress.running = True
+    try:
+        results = await asyncio.gather(
+            *(one(feed.id) for feed in due), return_exceptions=True
+        )
+    finally:
+        progress.running = False
 
     found = PassResult()
     arrivals: list[tuple[str, int]] = []

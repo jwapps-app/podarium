@@ -108,3 +108,32 @@ async def test_it_needs_a_login(session):
     transport = httpx.ASGITransport(app=app)
     async with httpx.AsyncClient(transport=transport, base_url="http://test") as c:
         assert (await c.post("/api/feeds/refresh")).status_code == 401
+
+
+@respx.mock
+async def test_progress_can_be_read_while_it_runs(client, session):
+    """What a client shows instead of a spinner that says nothing."""
+    from podarium.jobs import refresh as refresh_job
+
+    seen: list[dict] = []
+
+    async def slow(request):
+        # Asked from inside the fetch: the pass is under way and this feed is not done.
+        seen.append((await client.get("/api/feeds/refresh/status")).json())
+        return httpx.Response(200, text=FEED_XML)
+
+    respx.get(URL).mock(side_effect=slow)
+    await _feed(session)
+
+    await client.post("/api/feeds/refresh")
+
+    assert seen == [{"running": True, "total": 1, "done": 0, "new_episodes": 0}]
+    after = (await client.get("/api/feeds/refresh/status")).json()
+    assert after == {"running": False, "total": 1, "done": 1, "new_episodes": 1}
+    assert refresh_job.progress.running is False
+
+
+async def test_progress_needs_a_login(session):
+    transport = httpx.ASGITransport(app=app)
+    async with httpx.AsyncClient(transport=transport, base_url="http://test") as c:
+        assert (await c.get("/api/feeds/refresh/status")).status_code == 401
