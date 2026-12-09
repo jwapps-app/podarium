@@ -425,8 +425,57 @@ def _is_due(feed: Feed, interval_seconds: int, now: datetime) -> bool:
     return now >= last + timedelta(seconds=due_after)
 
 
+class PassResult:
+    """What one pass over the feeds found."""
+
+    __slots__ = ("checked", "new_episodes", "failed")
+
+    def __init__(self) -> None:
+        self.checked = 0
+        self.new_episodes = 0
+        self.failed = 0
+
+
+# One pass at a time. A check asked for by hand may land on top of the scheduled one, and
+# two fetches of the same feed both find the same episode new: one of them then fails on
+# the uniqueness of (feed, guid) and the feed is marked as broken for a fault that was ours.
+_pass_lock = asyncio.Lock()
+
+# A feed fetched this recently is not fetched again by a check asked for by hand. Pulling
+# to refresh twice in a row should not be two requests to every publisher.
+MANUAL_REFRESH_FLOOR = timedelta(seconds=60)
+
+
+def _fetched_within(feed: Feed, window: timedelta, now: datetime) -> bool:
+    last = feed.last_fetched_at
+    if last is None:
+        return False
+    if last.tzinfo is None:
+        last = last.replace(tzinfo=UTC)
+    return now < last + window
+
+
 async def refresh_due_feeds() -> int:
     """One pass over every active feed that is due. Returns how many were refreshed."""
+    return (await _refresh_pass(everything=False)).checked
+
+
+async def refresh_all_feeds() -> PassResult:
+    """Check every active feed now, because someone asked.
+
+    Neither the interval nor a failing feed's backoff applies: waiting for those is what
+    the person asking is trying not to do. Only a feed fetched within the last minute is
+    left alone.
+    """
+    return await _refresh_pass(everything=True)
+
+
+async def _refresh_pass(*, everything: bool) -> PassResult:
+    async with _pass_lock:
+        return await _refresh_pass_locked(everything=everything)
+
+
+async def _refresh_pass_locked(*, everything: bool) -> PassResult:
     sessionmaker = get_sessionmaker()
     async with sessionmaker() as session:
         app_settings = await get_app_settings(session)
@@ -436,7 +485,10 @@ async def refresh_due_feeds() -> int:
             await session.execute(select(Feed).where(Feed.active.is_(True)))
         ).scalars().all()
         now = datetime.now(UTC)
-        due = [feed for feed in feeds if _is_due(feed, interval_seconds, now)]
+        if everything:
+            due = [f for f in feeds if not _fetched_within(f, MANUAL_REFRESH_FLOOR, now)]
+        else:
+            due = [feed for feed in feeds if _is_due(feed, interval_seconds, now)]
 
     # A few at a time rather than one after another. The pass used to be the *sum* of
     # every feed's fetch time, so one publisher answering slowly -- thirty seconds to a
@@ -445,19 +497,22 @@ async def refresh_due_feeds() -> int:
     # host and few enough to leave the connection pool to the requests.
     gate = asyncio.Semaphore(REFRESH_CONCURRENCY)
 
-    async def one(feed_id: int) -> tuple[str, int] | None:
+    async def one(feed_id: int) -> tuple[str, int, bool, bool] | None:
         async with gate, sessionmaker() as session:
             fresh = await session.get(Feed, feed_id)
             if fresh is None:
                 return None
             outcome = await refresh_feed(session, fresh, user_agent=user_agent)
-            if outcome.new_episodes and fresh.notify:
-                return (fresh.title or fresh.feed_url, outcome.new_episodes)
-            return ("", 0)
+            return (
+                fresh.title or fresh.feed_url,
+                outcome.new_episodes,
+                fresh.notify,
+                outcome.error is not None,
+            )
 
     results = await asyncio.gather(*(one(feed.id) for feed in due), return_exceptions=True)
 
-    refreshed = 0
+    found = PassResult()
     arrivals: list[tuple[str, int]] = []
     for feed, result in zip(due, results):
         if isinstance(result, BaseException):
@@ -465,17 +520,21 @@ async def refresh_due_feeds() -> int:
             # what reaches here is a database error, and one feed's must not lose the
             # pass's notification for the others.
             log.error("refresh of feed %s failed", feed.id, exc_info=result)
+            found.failed += 1
             continue
         if result is None:
             continue
-        refreshed += 1
-        if result[1]:
-            arrivals.append(result)
+        title, new_episodes, notify, failed = result
+        found.checked += 1
+        found.new_episodes += new_episodes
+        found.failed += failed
+        if new_episodes and notify:
+            arrivals.append((title, new_episodes))
 
     if arrivals:
         async with sessionmaker() as session:
             await _notify_new_episodes(session, arrivals, user_agent=user_agent)
-    return refreshed
+    return found
 
 
 async def _notify_new_episodes(

@@ -90,6 +90,7 @@ export function useFeedActions() {
 
   return {
     refresh: useMutation({ mutationFn: (id: number) => api.refreshFeed(id), onSettled }),
+    refreshAll: useMutation({ mutationFn: () => api.refreshAllFeeds(), onSettled }),
     markSeen: useMutation({ mutationFn: (id: number) => api.markFeedSeen(id), onSettled }),
     markAllSeen: useMutation({ mutationFn: () => api.markAllFeedsSeen(), onSettled }),
     markAllPlayed: useMutation({

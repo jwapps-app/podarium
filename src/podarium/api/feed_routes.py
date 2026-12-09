@@ -9,10 +9,16 @@ from podarium.auth import current_user
 from podarium.clients import podcastindex
 from podarium.clients.podcastindex import PodcastIndexUnavailable
 from podarium.db import get_session
-from podarium.jobs.refresh import apply_auto_download_window, refresh_feed
+from podarium.jobs.refresh import apply_auto_download_window, refresh_all_feeds, refresh_feed
 from podarium.jobs.retention import purge_episode
 from podarium.models import DeletedFeed, Episode, EpisodeState, Feed, FeedState, User
-from podarium.schemas import FeedCreateRequest, FeedOut, FeedUpdateRequest, feed_out
+from podarium.schemas import (
+    FeedCreateRequest,
+    FeedOut,
+    FeedUpdateRequest,
+    RefreshAllOut,
+    feed_out,
+)
 from podarium.services import (
     drop_from_queue,
     feed_counts,
@@ -352,6 +358,15 @@ async def mark_all_played(
     await mark_feed_seen(session, user.id, feed.id)
     await session.commit()
     return await _feed_out(session, feed, user.id)
+
+
+@router.post("/refresh", response_model=RefreshAllOut)
+async def refresh_all(user: User = Depends(current_user)) -> RefreshAllOut:
+    """Check every show for new episodes now rather than at its next scheduled turn."""
+    found = await refresh_all_feeds()
+    return RefreshAllOut(
+        checked=found.checked, new_episodes=found.new_episodes, failed=found.failed
+    )
 
 
 @router.post("/{feed_id}/refresh", response_model=FeedOut)

@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 
 import { Artwork } from "../components/Artwork";
+import { CheckNowButton } from "../components/CheckNowButton";
 import { Empty, ErrorNotice, Loading } from "../components/Loading";
 import { useFeeds } from "../lib/queries";
 
@@ -22,7 +23,10 @@ export function LibraryPage() {
             {active.length} {active.length === 1 ? "show" : "shows"}
           </p>
         </div>
-        <Link className="btn btn-primary" to="/search">Add a show</Link>
+        <div className="page-head-actions">
+          {active.length > 0 ? <CheckNowButton /> : null}
+          <Link className="btn btn-primary" to="/search">Add a show</Link>
+        </div>
       </header>
 
       {active.length === 0 ? (

@@ -222,6 +222,8 @@ h1, h2, h3 { line-height: 1.25; margin: 0; }
   margin-bottom: 22px;
 }
 
+.page-head-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+
 .page-title { font-size: 24px; font-weight: 650; letter-spacing: -0.02em; }
 
 .page-subtitle { color: var(--text-muted); font-size: 14px; margin-top: 3px; }

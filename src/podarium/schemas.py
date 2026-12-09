@@ -139,6 +139,14 @@ class FeedUpdateRequest(BaseModel):
     clear_skip_sponsor_chapters: bool = False
 
 
+class RefreshAllOut(BaseModel):
+    # How many feeds were fetched, how many episodes that turned up, and how many of the
+    # fetches failed. A feed checked within the last minute is not counted in any of them.
+    checked: int
+    new_episodes: int
+    failed: int
+
+
 class FeedOut(BaseModel):
     id: int
     feed_url: str

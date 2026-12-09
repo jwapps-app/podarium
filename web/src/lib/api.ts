@@ -203,6 +203,11 @@ export const api = {
   unsubscribe: (id: number, purge: boolean) =>
     request<void>(`/api/feeds/${id}${query({ purge })}`, { method: "DELETE" }),
 
+  refreshAllFeeds: () =>
+    request<{ checked: number; new_episodes: number; failed: number }>("/api/feeds/refresh", {
+      method: "POST",
+    }),
+
   refreshFeed: (id: number) => request<Feed>(`/api/feeds/${id}/refresh`, { method: "POST" }),
 
   markFeedPlayed: (id: number, played: boolean) =>

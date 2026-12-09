@@ -1,3 +1,4 @@
+import { CheckNowButton } from "../components/CheckNowButton";
 import { useEffect, useRef, useState } from "react";
 
 import { EpisodeRow } from "../components/EpisodeRow";
@@ -73,6 +74,9 @@ export function InboxPage() {
               ? "Started and not finished, most recently played first."
               : "Every show, newest first by publication date."}
           </p>
+        </div>
+        <div className="page-head-actions">
+          <CheckNowButton />
         </div>
       </header>
 
