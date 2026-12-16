@@ -44,9 +44,8 @@ export function InboxPage() {
   const { data: feeds } = useFeeds();
   const { data: queue } = useQueue();
 
-  // Opening the inbox clears the badge, the way opening a show clears its own. This
-  // necessarily zeroes the library tiles too -- the nav badge is their sum, so there is no
-  // clearing one without the other.
+  // Opening the inbox clears the count beside its link. The library tiles count what is
+  // unplayed, so looking here leaves them alone.
   //
   // The "new" tags on the rows below are unaffected: isNewArrival keys off the feed's
   // created_at, not its last_seen_at, so what you came to look at stays marked while you

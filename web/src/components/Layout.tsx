@@ -20,10 +20,9 @@ export function Layout() {
   const { data: queue } = useQueue();
   const { data: feeds } = useFeeds();
 
-  // The sum of the library tiles' badges, so the two always agree: whatever this says, you
-  // get the same number by adding up the shows. Counting unplayed instead -- which is what
-  // this used to do -- pins it at "199+" forever, because a subscription's back catalogue
-  // is a backlog nobody intends to finish rather than a list of things to deal with.
+  // What has arrived since the inbox, or the show, was last opened: the question beside
+  // this link is whether there is anything to go and look at. The library tiles answer a
+  // different one, what is still unplayed, and keep their numbers when this one clears.
   const newCount = (feeds ?? [])
     .filter((feed) => feed.active)
     .reduce((total, feed) => total + (feed.new_episode_count ?? 0), 0);

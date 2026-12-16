@@ -11,7 +11,7 @@ import { useFeeds } from "../lib/queries";
 
 export function LibraryPage() {
   const { theme, featured } = useAppearance();
-  const [onlyNew, setOnlyNew] = useState(false);
+  const [onlyUnplayed, setOnlyUnplayed] = useState(false);
   const { data: feeds, isLoading, error } = useFeeds();
 
   if (isLoading) return <Loading label="Loading your shows" />;
@@ -19,8 +19,11 @@ export function LibraryPage() {
 
   const active = (feeds ?? []).filter((feed) => feed.active);
   const showFilters = featured || theme === "paper";
-  const visible = showFilters && onlyNew ? active.filter((feed) => feed.new_episode_count) : active;
-  const newCount = active.reduce((n, feed) => n + (feed.new_episode_count ?? 0), 0);
+  // Unplayed, not new since last looked at: a show with something waiting in the inbox
+  // says so here until it is played, as it does in the iOS app. Counting what was new
+  // meant that opening the inbox wiped the number off every tile.
+  const visible = showFilters && onlyUnplayed ? active.filter((feed) => feed.unplayed_count) : active;
+  const unplayed = active.reduce((n, feed) => n + (feed.unplayed_count ?? 0), 0);
   const inactive = (feeds ?? []).filter((feed) => !feed.active);
 
   return (
@@ -33,7 +36,7 @@ export function LibraryPage() {
               {active.length} {active.length === 1 ? "show" : "shows"}
             </span>
             <span className={showFilters ? "" : "new-summary"}>
-              {!showFilters && " · "}{newCount} new {newCount === 1 ? "episode" : "episodes"}
+              {!showFilters && " · "}{unplayed} unplayed
             </span>
           </p>
         </div>
@@ -48,10 +51,10 @@ export function LibraryPage() {
         <div className="shows-heading">
           <h2>Shows</h2>
           <span className="nav-count">{visible.length}</span>
-          <select aria-label="Filter shows" value={onlyNew ? "new" : "all"}
-            onChange={(event) => setOnlyNew(event.target.value === "new")}>
+          <select aria-label="Filter shows" value={onlyUnplayed ? "unplayed" : "all"}
+            onChange={(event) => setOnlyUnplayed(event.target.value === "unplayed")}>
             <option value="all">All shows</option>
-            <option value="new">New episodes</option>
+            <option value="unplayed">Unplayed</option>
           </select>
         </div>
       )}
@@ -63,8 +66,8 @@ export function LibraryPage() {
           </Link>
         </Empty>
       ) : visible.length === 0 ? (
-        <Empty title="No shows with new episodes">
-          <button className="btn" onClick={() => setOnlyNew(false)}>Show all</button>
+        <Empty title="Nothing unplayed">
+          <button className="btn" onClick={() => setOnlyUnplayed(false)}>Show all</button>
         </Empty>
       ) : (
         <div className="feed-grid">
@@ -78,12 +81,12 @@ export function LibraryPage() {
               />
               {feed.fetch_error_count > 0 ? (
                 <span className="badge badge-error" aria-label="Refresh failed" title={feed.fetch_error ?? "Refresh failed"}>!</span>
-              ) : feed.new_episode_count ? (
+              ) : feed.unplayed_count ? (
                 <span
                   className="badge"
-                  title={`${feed.new_episode_count} new since you last opened this show`}
+                  title={`${feed.unplayed_count} unplayed`}
                 >
-                  {feed.new_episode_count > 99 ? "99+" : feed.new_episode_count}
+                  {feed.unplayed_count > 99 ? "99+" : feed.unplayed_count}
                 </span>
               ) : null}
               <div className="feed-card-title">{feed.title ?? feed.feed_url}</div>

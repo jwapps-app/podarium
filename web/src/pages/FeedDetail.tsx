@@ -31,7 +31,7 @@ export function FeedDetailPage() {
     unplayed: showUnplayedOnly ? true : undefined,
   });
 
-  // Opening the show is what clears its badge. Once per visit, and only after the feed has
+  // Opening the show takes its arrivals off the count beside Inbox. Once per visit, and only after the feed has
   // actually loaded, so a failed load does not silently mark it seen.
   const markedRef = useRef<number | null>(null);
   const markSeen = actions.markSeen;

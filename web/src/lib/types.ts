@@ -65,8 +65,9 @@ export interface Feed {
   created_at: string;
   updated_at: string;
   episode_count: number | null;
+  /** What the library tile shows, here and in the iOS app. */
   unplayed_count: number | null;
-  /** Episodes that arrived since this show was last looked at. This drives the badge. */
+  /** Episodes that arrived since this show was last looked at. Summed beside Inbox. */
   new_episode_count: number | null;
 }
 
