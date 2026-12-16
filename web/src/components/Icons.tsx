@@ -133,8 +133,16 @@ export const CloseIcon = (p: Props) => (
   <svg {...base} {...p}><path d="M6 6l12 12M6 18L18 6" /></svg>
 );
 
+/** A microphone with the waveform cut out of it. The same drawing as public/icon.svg, which
+ *  the installed icons are made from. */
 export const BrandMark = (p: Props) => (
-  <svg {...base} strokeWidth={2.7} aria-hidden="true" {...p}>
-    <path d="M2 10v4 M7 6v12 M12 2v20 M17 7v10 M22 10v4" />
+  <svg {...base} strokeWidth={1.7} aria-hidden="true" {...p}>
+    <path
+      fill="currentColor"
+      stroke="none"
+      fillRule="evenodd"
+      d="M12 2.6a4.4 4.4 0 0 1 4.4 4.4v4.6a4.4 4.4 0 0 1-8.8 0V7A4.4 4.4 0 0 1 12 2.6z M9.275 8.3a.625.625 0 0 1 1.25 0v2a.625.625 0 0 1-1.25 0z M11.375 6.4a.625.625 0 0 1 1.25 0v5.8a.625.625 0 0 1-1.25 0z M13.475 8.3a.625.625 0 0 1 1.25 0v2a.625.625 0 0 1-1.25 0z"
+    />
+    <path d="M4.9 11.8a7.1 7.1 0 0 0 14.2 0 M12 19v2.6 M8.8 22h6.4" />
   </svg>
 );

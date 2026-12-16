@@ -14,7 +14,7 @@
 // Bump when a file whose name is not fingerprinted changes -- the icons, the manifest,
 // theme.js. Assets are answered from this cache first, so without a new name a browser
 // that has been here before keeps the old ones for good.
-const SHELL = "podarium-shell-v3";
+const SHELL = "podarium-shell-v4";
 const AUDIO = "podarium-audio-v1";
 
 /** Episode ids held in the audio cache, kept in memory for the page's "what is saved"

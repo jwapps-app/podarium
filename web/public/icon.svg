@@ -1,7 +1,10 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
-  <!-- Full bleed for iOS. Keep the waveform within Android's maskable safe zone. -->
+  <!-- Opaque, full-bleed: iOS applies its own rounded mask, and transparency would show as
+       black corners. The mark is BrandMark from Icons.tsx, kept inside the 80% safe zone
+       Android's maskable icons crop to. -->
   <rect width="512" height="512" fill="#121315"/>
-  <path transform="translate(256 256) scale(15) translate(-12 -12)"
-        fill="none" stroke="#ffb44c" stroke-width="2.7" stroke-linecap="round"
-        d="M2 10v4 M7 6v12 M12 2v20 M17 7v10 M22 10v4"/>
+  <g transform="translate(256 256) scale(17.5) translate(-12 -12.725)">
+    <path fill="#ffb44c" fill-rule="evenodd" d="M12 2.6a4.4 4.4 0 0 1 4.4 4.4v4.6a4.4 4.4 0 0 1-8.8 0V7A4.4 4.4 0 0 1 12 2.6z M9.275 8.3a.625.625 0 0 1 1.25 0v2a.625.625 0 0 1-1.25 0z M11.375 6.4a.625.625 0 0 1 1.25 0v5.8a.625.625 0 0 1-1.25 0z M13.475 8.3a.625.625 0 0 1 1.25 0v2a.625.625 0 0 1-1.25 0z"/>
+    <path fill="none" stroke="#ffb44c" stroke-width="1.7" stroke-linecap="round" d="M4.9 11.8a7.1 7.1 0 0 0 14.2 0 M12 19v2.6 M8.8 22h6.4"/>
+  </g>
 </svg>
