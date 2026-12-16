@@ -31,7 +31,7 @@ export function checkingLabel(
  * The answer stays on the button until the page is left, so a check that found nothing
  * does not look like a button that did nothing.
  */
-export function CheckNowButton() {
+export function CheckNowButton({ compact = false }: { compact?: boolean }) {
   const { refreshAll } = useFeedActions();
 
   const { data: progress } = useQuery({
@@ -52,14 +52,20 @@ export function CheckNowButton() {
         : "Check for new episodes";
 
   return (
-    <button
-      className="btn"
-      onClick={() => refreshAll.mutate()}
-      disabled={refreshAll.isPending}
-      title="Check every show for new episodes now"
-    >
-      <RefreshIcon style={{ width: 15, height: 15 }} />
-      {label}
-    </button>
+    <>
+      <button
+        className="btn check-now"
+        aria-label={compact ? "Refresh — check for new episodes" : undefined}
+        onClick={() => refreshAll.mutate()}
+        disabled={refreshAll.isPending}
+        title="Check every show for new episodes now"
+      >
+        <RefreshIcon style={{ width: 15, height: 15 }} />
+        {compact ? <span className="refresh-label">Refresh</span> : label}
+      </button>
+      {compact && (
+        <span className="check-result" role="status">{refreshAll.isIdle ? "" : label}</span>
+      )}
+    </>
   );
 }

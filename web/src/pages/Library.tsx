@@ -1,34 +1,60 @@
+import { useState } from "react";
 import { Link } from "react-router-dom";
 
 import { Artwork } from "../components/Artwork";
 import { CheckNowButton } from "../components/CheckNowButton";
+import { PlusIcon } from "../components/Icons";
+import { LibraryPlayer } from "../components/LibraryPlayer";
 import { Empty, ErrorNotice, Loading } from "../components/Loading";
+import { useAppearance } from "../lib/appearance";
 import { useFeeds } from "../lib/queries";
 
 export function LibraryPage() {
+  const { theme, featured } = useAppearance();
+  const [onlyNew, setOnlyNew] = useState(false);
   const { data: feeds, isLoading, error } = useFeeds();
 
   if (isLoading) return <Loading label="Loading your shows" />;
   if (error) return <ErrorNotice error={error} />;
 
   const active = (feeds ?? []).filter((feed) => feed.active);
+  const showFilters = featured || theme === "paper";
+  const visible = showFilters && onlyNew ? active.filter((feed) => feed.new_episode_count) : active;
+  const newCount = active.reduce((n, feed) => n + (feed.new_episode_count ?? 0), 0);
   const inactive = (feeds ?? []).filter((feed) => !feed.active);
 
   return (
     <>
-      <header className="page-head">
+      <header className="page-head library-head">
         <div>
-          <h1 className="page-title">Library</h1>
+          <h1 className="page-title">{theme === "paper" ? "Your library" : "Library"}</h1>
           <p className="page-subtitle">
-            {active.length} {active.length === 1 ? "show" : "shows"}
+            <span className={showFilters ? "count-in-heading" : ""}>
+              {active.length} {active.length === 1 ? "show" : "shows"}
+            </span>
+            <span className={showFilters ? "" : "new-summary"}>
+              {!showFilters && " · "}{newCount} new {newCount === 1 ? "episode" : "episodes"}
+            </span>
           </p>
         </div>
         <div className="page-head-actions">
-          {active.length > 0 ? <CheckNowButton /> : null}
-          <Link className="btn btn-primary" to="/search">Add a show</Link>
+          {active.length > 0 ? <CheckNowButton compact /> : null}
+          <Link className="btn btn-primary" to="/search"><PlusIcon />Add a show</Link>
         </div>
       </header>
 
+      {featured && <LibraryPlayer />}
+      {showFilters && active.length > 0 && (
+        <div className="shows-heading">
+          <h2>Shows</h2>
+          <span className="nav-count">{visible.length}</span>
+          <select aria-label="Filter shows" value={onlyNew ? "new" : "all"}
+            onChange={(event) => setOnlyNew(event.target.value === "new")}>
+            <option value="all">All shows</option>
+            <option value="new">New episodes</option>
+          </select>
+        </div>
+      )}
       {active.length === 0 ? (
         <Empty title="No subscriptions yet">
           <p>Find a show by name, or paste a feed URL directly.</p>
@@ -36,18 +62,22 @@ export function LibraryPage() {
             Search for a podcast
           </Link>
         </Empty>
+      ) : visible.length === 0 ? (
+        <Empty title="No shows with new episodes">
+          <button className="btn" onClick={() => setOnlyNew(false)}>Show all</button>
+        </Empty>
       ) : (
         <div className="feed-grid">
-          {active.map((feed) => (
+          {visible.map((feed) => (
             <Link key={feed.id} className="feed-card" to={`/feeds/${feed.id}`}>
               <Artwork
                 className="feed-art"
                 src={feed.image_url}
-                alt={feed.title ?? feed.feed_url}
+                alt=""
                 fallbackText={feed.title}
               />
               {feed.fetch_error_count > 0 ? (
-                <span className="badge badge-error" title={feed.fetch_error ?? "Refresh failed"}>!</span>
+                <span className="badge badge-error" aria-label="Refresh failed" title={feed.fetch_error ?? "Refresh failed"}>!</span>
               ) : feed.new_episode_count ? (
                 <span
                   className="badge"
@@ -72,7 +102,7 @@ export function LibraryPage() {
           <div className="feed-grid">
             {inactive.map((feed) => (
               <Link key={feed.id} className="feed-card" to={`/feeds/${feed.id}`} style={{ opacity: 0.55 }}>
-                <Artwork className="feed-art" src={feed.image_url} alt={feed.title ?? feed.feed_url} fallbackText={feed.title} />
+                <Artwork className="feed-art" src={feed.image_url} alt="" fallbackText={feed.title} />
                 <div className="feed-card-title">{feed.title ?? feed.feed_url}</div>
               </Link>
             ))}

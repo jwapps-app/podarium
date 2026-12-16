@@ -1,3 +1,4 @@
+import { upNext } from "../lib/upNext";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -89,9 +90,7 @@ export function NowPlaying() {
   const queued = new Set((queue ?? []).map((item) => item.episode_id)).has(episode.id);
   const shareUrl = podlinkEpisodeUrl(feed?.feed_url, episode.guid);
 
-  const upNext = (queue ?? [])
-    .filter((item) => item.episode_id !== episode.id)
-    .slice(0, 4);
+  const upcoming = upNext(queue, episode.id, 4);
 
   const cycleRate = () => {
     const index = PLAYBACK_RATES.indexOf(player.playbackRate);
@@ -282,10 +281,10 @@ export function NowPlaying() {
         </div>
 
         <aside className="np-side">
-          {upNext.length > 0 ? (
+          {upcoming.length > 0 ? (
             <section className="np-section">
               <h2 className="np-section-title">Up next</h2>
-              {upNext.map((item) => (
+              {upcoming.map((item) => (
                 <button
                   key={item.episode_id}
                   className="np-next"

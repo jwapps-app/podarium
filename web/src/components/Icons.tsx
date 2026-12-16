@@ -129,11 +129,12 @@ export const DeviceIcon = (p: Props) => (
   <svg {...base} {...p}><rect x="7" y="2.5" width="10" height="19" rx="2.5" /><path d="M11 18.5h2" /></svg>
 );
 
+export const CloseIcon = (p: Props) => (
+  <svg {...base} {...p}><path d="M6 6l12 12M6 18L18 6" /></svg>
+);
+
 export const BrandMark = (p: Props) => (
-  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.9} strokeLinecap="round" {...p}>
-    <path d="M12 14.5a3 3 0 0 0 3-3v-4a3 3 0 0 0-6 0v4a3 3 0 0 0 3 3z" />
-    <path d="M6.5 11.5a5.5 5.5 0 0 0 11 0" />
-    <path d="M12 17v4" />
-    <path d="M8.5 21h7" />
+  <svg {...base} strokeWidth={2.7} aria-hidden="true" {...p}>
+    <path d="M2 10v4 M7 6v12 M12 2v20 M17 7v10 M22 10v4" />
   </svg>
 );

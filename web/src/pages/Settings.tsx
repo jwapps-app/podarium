@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { ErrorNotice, Loading } from "../components/Loading";
 import { TrashIcon } from "../components/Icons";
+import { useAppearance } from "../lib/appearance";
 import { api } from "../lib/api";
 import { describeSubscription, urlBase64ToUint8Array } from "../lib/offline";
 import { useOffline } from "../lib/offlineStore";
@@ -11,6 +12,30 @@ import { PLAYBACK_RATES } from "../lib/player";
 import { useAuth } from "../lib/auth";
 import { useSettings, useStorage } from "../lib/queries";
 import type { CreatedApiToken, OpmlImportResult, RetentionMode, TotpSetup } from "../lib/types";
+
+function AppearancePanel() {
+  const { theme, featured, update } = useAppearance();
+
+  return (
+    <section className="panel" aria-labelledby="appearance">
+      <h2 className="panel-title" id="appearance">Appearance</h2>
+      <p className="panel-hint">Saved in this browser. Paper shows Continue listening by default.</p>
+      <div className="field">
+        <label htmlFor="theme">Theme</label>
+        <select id="theme" value={theme}
+          onChange={(event) => update({ theme: event.target.value === "paper" ? "paper" : "amber" })}>
+          <option value="amber">Amber (dark)</option>
+          <option value="paper">Paper (light)</option>
+        </select>
+      </div>
+      <label className="appearance-toggle">
+        <input type="checkbox" checked={featured}
+          onChange={(event) => update({ featured: event.target.checked })} />
+        Show Continue listening and Up next in Library
+      </label>
+    </section>
+  );
+}
 
 export function SettingsPage() {
   const { data: settings, isLoading, error } = useSettings();
@@ -28,6 +53,7 @@ export function SettingsPage() {
         </div>
       </header>
 
+      <AppearancePanel />
       <StoragePanel />
 
       <GlobalSettings

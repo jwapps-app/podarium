@@ -1,19 +1,18 @@
 import { useEffect, useRef } from "react";
 import { Link } from "react-router-dom";
 
+import { upNext } from "../lib/upNext";
 import { formatClock } from "../lib/format";
 import { PLAYBACK_RATES, usePlayer, usePlayerProgress } from "../lib/player";
 import { useFeeds, useQueue } from "../lib/queries";
 import type { Episode } from "../lib/types";
 import { Artwork } from "./Artwork";
 import { Scrubber } from "./Scrubber";
-import { Back10Icon, ChevronUpIcon, Forward30Icon, PauseIcon, PlayIcon } from "./Icons";
+import { Back10Icon, ChevronUpIcon, CloseIcon, QueueIcon, Forward30Icon, PauseIcon, PlayIcon } from "./Icons";
 
 export function PlayerBar() {
   const player = usePlayer();
-  const progress = usePlayerProgress();
   const { data: queue } = useQueue();
-  const { data: feeds } = useFeeds();
 
   // Kept in a ref so the handler the player holds always sees the current queue without
   // being re-registered (and re-rendering the player) on every queue refetch.
@@ -24,16 +23,18 @@ export function PlayerBar() {
 
   useEffect(() => {
     player.setAdvanceHandler((): Episode | null => {
-      const items = queueRef.current ?? [];
-      if (items.length === 0) return null;
-      const index = items.findIndex((item) => item.episode_id === currentId);
-      // Not in the queue: start at its head. Otherwise take the next item, if any.
-      const next = index === -1 ? items[0] : items[index + 1];
-      return next?.episode ?? null;
+      return upNext(queueRef.current, currentId, 1)[0]?.episode ?? null;
     });
     return () => player.setAdvanceHandler(null);
   }, [player, currentId]);
 
+  return <PlayerControls />;
+}
+
+export function PlayerControls({ featured = false }: { featured?: boolean }) {
+  const player = usePlayer();
+  const progress = usePlayerProgress();
+  const { data: feeds } = useFeeds();
   if (!player.episode) return null;
 
   const episode = player.episode;
@@ -63,7 +64,7 @@ export function PlayerBar() {
   );
 
   return (
-    <div className="player" role="region" aria-label="Now playing">
+    <div className={featured ? "player featured-player" : "player docked-player"} role="region" aria-label="Now playing">
       <div className="player-now">
         {/* The artwork and title open the full view; the show name stays a link to the
             feed, so both destinations are reachable from the bar. */}
@@ -75,7 +76,7 @@ export function PlayerBar() {
         >
           <Artwork
             className="player-art"
-            src={episode.image_url}
+            src={episode.image_url ?? feed?.image_url ?? null}
             alt=""
             fallbackText={feed?.title ?? episode.title}
           />
@@ -84,6 +85,7 @@ export function PlayerBar() {
           </span>
         </button>
         <div style={{ minWidth: 0 }}>
+          <span className="player-label">{player.playing ? "Now playing" : "Continue listening"}</span>
           <button
             className="player-title"
             onClick={() => player.setExpanded(true)}
@@ -115,14 +117,12 @@ export function PlayerBar() {
             duration={duration}
             onSeek={player.seek}
           />
-          <span className="player-time right">{formatClock(Math.max(duration - progress.position, 0))}</span>
+          <span className="player-time right">−{formatClock(Math.max(duration - progress.position, 0))}</span>
         </div>
       </div>
 
       <div className="player-right">
-        {player.error ? (
-          <span style={{ fontSize: 12, color: "var(--danger)" }}>{player.error}</span>
-        ) : null}
+        {player.error && <span className="player-error" role="alert">{player.error}</span>}
         {/* The narrow-phone home for the play button: the centred cluster is hidden at this
             width, and the bar can now come up paused on launch holding what you were last
             listening to. Without this, resuming would mean knowing to open the full view
@@ -132,8 +132,14 @@ export function PlayerBar() {
         <button className="btn btn-sm rate-btn" onClick={cycleRate} title="Playback speed">
           {player.playbackRate}×
         </button>
-        <button className="btn btn-sm" onClick={player.stop} title="Stop and close the player">
-          Stop
+        {!featured && (
+          <Link className="btn-icon player-queue" to="/queue" aria-label="Open queue" title="Open queue">
+            <QueueIcon />
+          </Link>
+        )}
+        <button className="btn-icon" onClick={player.stop} title="Stop and close the player"
+          aria-label="Stop and close the player">
+          <CloseIcon />
         </button>
       </div>
     </div>
