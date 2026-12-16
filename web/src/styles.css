@@ -1558,6 +1558,7 @@ button.player-title:hover { color: var(--accent); }
   --accent: #d4ee95;
   --accent-hover: #e4ffac;
   --accent-text: #12392b;
+  --bg-sunken: #102b25; /* behind a missing cover's initials, which are light here */
   --text-faint: #d4e1d8;
   --text-muted: #d4e1d8;
 }
@@ -1581,7 +1582,7 @@ button.player-title:hover { color: var(--accent); }
 .featured-player .player-buttons { gap: 6px; }
 .featured-player .player-right { position: absolute; top: 16px; right: 16px; gap: 5px; }
 .featured-player .rate-btn { background: transparent; color: inherit; }
-.featured-player .player-error { left: auto; width: min(240px, 75vw); }
+.library-player-error { grid-column: 1 / -1; margin: 0; color: var(--danger); font-size: 14px; overflow-wrap: anywhere; }
 .lineup { display: none; }
 @media (min-width: 1190px) {
   .library-player:has(.lineup) { grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); }
@@ -1648,11 +1649,11 @@ button.player-title:hover { color: var(--accent); }
   .featured-player .player-show { font-size: 12px; }
   .featured-player .player-label { padding: 0; font-size: 9px; }
   .featured-player .player-center { position: absolute; left: 14px; right: 14px; bottom: 6px; }
-  .featured-player .player-right { position: static; flex-direction: column; gap: 0; }
+  /* Stop sits under play here: far enough off that reaching for one is not the other. */
+  .featured-player .player-right { position: static; flex-direction: column; gap: 14px; }
   .featured-player .player-play-compact { display: inline-flex; }
   .featured-player .player-buttons, .featured-player .player-time { display: none; }
   .featured-player .rate-btn { display: none; } /* available from Now Playing */
-  .featured-player .player-error { left: 0; width: 100%; }
   .library-player { margin-bottom: 16px; }
 }
 @media (max-width: 370px) {

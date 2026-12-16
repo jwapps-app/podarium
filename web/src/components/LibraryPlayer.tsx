@@ -30,6 +30,9 @@ export function LibraryPlayer() {
 
   return (
     <section ref={panel} className="library-player" aria-label="Listening">
+      {/* In the page rather than floating over it: above the card is the page's own
+          heading, and a message that stays there would cover its buttons. */}
+      {player.error && <p className="library-player-error" role="alert">{player.error}</p>}
       <PlayerControls featured />
       {next.length > 0 && (
         <div className="lineup">

@@ -122,7 +122,7 @@ export function PlayerControls({ featured = false }: { featured?: boolean }) {
       </div>
 
       <div className="player-right">
-        {player.error && <span className="player-error" role="alert">{player.error}</span>}
+        {player.error && !featured && <span className="player-error" role="alert">{player.error}</span>}
         {/* The narrow-phone home for the play button: the centred cluster is hidden at this
             width, and the bar can now come up paused on launch holding what you were last
             listening to. Without this, resuming would mean knowing to open the full view
