@@ -4,7 +4,7 @@ import { Link } from "react-router-dom";
 
 import { formatBytes, formatDate, formatDuration } from "../lib/format";
 import { api } from "../lib/api";
-import { usePlayer } from "../lib/player";
+import { usePlayer, usePlayerProgress } from "../lib/player";
 import { useOffline } from "../lib/offlineStore";
 import { useEpisodeActions } from "../lib/queries";
 import { sanitizeHtml } from "../lib/sanitize";
@@ -33,6 +33,29 @@ interface Props {
   /** An episode first seen in the last day gets a "new" tag. Keyed off first_seen_at,
    *  never published_at -- a publisher re-stamping pubDate must not light up the inbox. */
   isNew?: boolean;
+}
+
+function ProgressLine({ percent }: { percent: number }) {
+  if (percent <= 0) return null;
+  return (
+    <div className="episode-progress" aria-hidden="true">
+      <span style={{ width: `${percent}%` }} />
+    </div>
+  );
+}
+
+/** The row of what is loaded in the player follows the player, not the list.
+ *
+ *  The list's position is only as fresh as its last fetch, and lists are deliberately
+ *  not refetched for the routine position reports -- so an hour into an episode this
+ *  row's bar was still where it stood when the page loaded, under a player bar that
+ *  said otherwise. A component of its own so that only this one row re-renders on the
+ *  player's ticks; every other row stays out of the progress context. */
+function LiveProgress({ fallbackDuration }: { fallbackDuration: number | null }) {
+  const { position, duration } = usePlayerProgress();
+  const total = duration || fallbackDuration || 0;
+  const percent = total > 0 && position > 0 ? Math.min(100, (position / total) * 100) : 0;
+  return <ProgressLine percent={percent} />;
 }
 
 export function EpisodeRow({ episode, showTitle, feedUrl, queued, isNew }: Props) {
@@ -127,11 +150,11 @@ export function EpisodeRow({ episode, showTitle, feedUrl, queued, isNew }: Props
           ) : null}
         </div>
 
-        {progress > 0 ? (
-          <div className="episode-progress" aria-hidden="true">
-            <span style={{ width: `${progress}%` }} />
-          </div>
-        ) : null}
+        {isCurrent ? (
+          <LiveProgress fallbackDuration={episode.duration_seconds} />
+        ) : (
+          <ProgressLine percent={progress} />
+        )}
 
         {expanded && notesHtml ? (
           <div
