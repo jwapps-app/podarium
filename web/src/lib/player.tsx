@@ -61,8 +61,28 @@ const DURATION_AGREEMENT = 0.95;
  *  episode, not one a minute early. */
 const ENDED_AGREEMENT = 0.9;
 
-/** How many times to re-request a stream that ended early before giving up and saying so. */
+/** How many times to re-request a stream that ended early or failed before giving up and
+ *  saying so. */
 const MAX_STREAM_RECOVERIES = 3;
+
+/** How long to wait before each of those attempts after the element reports a failure.
+ *
+ *  The first is immediate, because what usually failed is a single request: a browser that
+ *  loses its connection mid-episode asks for the rest, and one error answer to that one
+ *  request -- from anything between it and the server -- ends playback for good, though
+ *  the very next request would have been answered. The later ones leave room for a fault
+ *  that lasts longer than a moment. */
+const RECOVERY_DELAYS_MS = [0, 2_000, 6_000];
+
+/** How much uninterrupted listening earns those attempts back. Without it, three hiccups
+ *  spread across a three-hour episode would use them up; with it measured in anything
+ *  less than real listening, a stream that fails the moment it restarts would retry for
+ *  ever. */
+const RECOVERY_RESET_SECONDS = 30;
+
+/** MediaError.MEDIA_ERR_SRC_NOT_SUPPORTED: what an element reports when the address gave
+ *  it nothing it could play at all, which is what a refusal from the server looks like. */
+const MEDIA_ERR_SRC_NOT_SUPPORTED = 4;
 
 interface PlayerValue {
   episode: Episode | null;
@@ -168,6 +188,15 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const reconcilingRef = useRef(false);
   const advanceRef = useRef<(() => Episode | null) | null>(null);
   const rateRef = useRef(1);
+  // Where the playhead last was, or was last sent. The element forgets its position the
+  // moment it is reloaded, and a failed one is reloaded to bring it back.
+  const lastPositionRef = useRef(0);
+  // Whether the episode is meant to be playing: true from `play`, false from a pause that
+  // was asked for. A browser pauses a failed element by itself, and that pause must not
+  // be read as someone wanting silence.
+  const playIntentRef = useRef(false);
+  // Listening done since the last recovery, towards earning the attempts back.
+  const steadyRef = useRef(0);
 
   if (!audioRef.current && typeof Audio !== "undefined") {
     audioRef.current = new Audio();
@@ -255,6 +284,53 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     [queryClient],
   );
 
+  /** Load the current source afresh and carry on from where the playhead last was.
+   *
+   *  For an element that has given up on its source: one the stream ran out on, or one in
+   *  an error state. Neither can be seeked or played back to life -- play() on a failed
+   *  element resolves, fires `play` and `playing`, and plays nothing -- but both load the
+   *  same address again without complaint.
+   *
+   *  The place is read when the audio arrives rather than when this is called, so that an
+   *  answer from the server in the meantime -- another device got further -- is where it
+   *  goes.
+   */
+  const reload = useCallback((autoplay: boolean) => {
+    const audio = audioRef.current;
+    if (!audio || !episodeRef.current) return;
+
+    const generation = ++loadGenRef.current;
+    lastTickRef.current = null;
+    audio.load();
+    // load() puts the speed back to 1.
+    audio.playbackRate = rateRef.current;
+
+    const begin = () => {
+      if (loadGenRef.current !== generation) return;
+      const resumeAt = lastPositionRef.current;
+      if (resumeAt > 0 && Number.isFinite(audio.duration) && resumeAt < audio.duration) {
+        audio.currentTime = resumeAt;
+      }
+      if (autoplay) void audio.play().catch(() => undefined);
+    };
+    if (audio.readyState >= 1) begin();
+    else audio.addEventListener("loadedmetadata", begin, { once: true });
+  }, []);
+
+  /** Play pressed on an element that has failed: start it again from where it stopped.
+   *  A person asking is a fresh start, so the attempts are theirs again. */
+  const revive = useCallback(() => {
+    recoveryRef.current = 0;
+    steadyRef.current = 0;
+    playIntentRef.current = true;
+    resumedAtRef.current = Date.now();
+    setError(null);
+    setBuffering(true);
+    reload(true);
+    // As any press of play does: another device may have carried the episode on.
+    void reconcileRef.current();
+  }, [reload]);
+
   /** Load an episode into the player, optionally starting it.
    *
    *  Without autoplay this is how the app comes back up holding whatever you were last
@@ -270,8 +346,9 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
 
       const previous = episodeRef.current;
 
-      // Switching episodes: bank the outgoing position before the src changes.
-      if (previous && previous.id !== next.id) {
+      // Switching episodes: bank the outgoing position before the src changes. Unless
+      // nothing is loaded, when the element's zero is not that episode's position.
+      if (previous && previous.id !== next.id && audio.readyState > 0) {
         reportPosition(audio.currentTime, { force: true });
       }
 
@@ -279,6 +356,10 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
 
       if (episodeRef.current?.id === next.id) {
         if (autoplay) {
+          if (audio.error) {
+            revive();
+            return;
+          }
           if (audio.paused) resumedAtRef.current = Date.now();
           void audio.play().catch((cause) => setError(String(cause)));
           void reconcileRef.current();
@@ -289,6 +370,8 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       episodeRef.current = next;
       outroFiredRef.current = false;
       recoveryRef.current = 0;
+      steadyRef.current = 0;
+      playIntentRef.current = autoplay;
       lastTickRef.current = null;
       setEpisode(next);
       setPosition(next.position_seconds);
@@ -321,6 +404,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       const intro = feedSkipsRef.current.get(next.feed_id)?.intro ?? 0;
       const resumeAt = next.played ? 0 : next.position_seconds;
       const startAt = resumeAt > 0 ? resumeAt : intro;
+      lastPositionRef.current = startAt;
       const begin = () => {
         if (loadGenRef.current !== generation) return;
         // Seeking before metadata arrives is silently ignored, so resume happens here.
@@ -336,7 +420,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         audio.addEventListener("loadedmetadata", begin, { once: true });
       }
     },
-    [reportPosition],
+    [reportPosition, revive],
   );
 
   const play = useCallback((next: Episode) => cue(next, { autoplay: true }), [cue]);
@@ -345,6 +429,10 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const resume = useCallback(() => {
     const audio = audioRef.current;
     if (!audio || !episodeRef.current) return;
+    if (audio.error) {
+      revive();
+      return;
+    }
     if (audio.paused) {
       // Played at once, inside the gesture, and the server asked alongside: its answer
       // lands a moment into playback and moves the playhead if another device got
@@ -353,12 +441,15 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       void audio.play().catch((cause) => setError(String(cause)));
       void reconcileRef.current();
     }
-  }, []);
+  }, [revive]);
 
   /** Stop playing, without unloading the episode. Idempotent. */
   const pause = useCallback(() => {
     const audio = audioRef.current;
     if (!audio || !episodeRef.current) return;
+    // Said here as well as in the pause handler: a failed element is already paused, so
+    // pausing it fires nothing, and a recovery in waiting would start it regardless.
+    playIntentRef.current = false;
     if (!audio.paused) audio.pause();
   }, []);
 
@@ -376,6 +467,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     if (!audio) return;
     const bounded = Math.max(0, Math.min(seconds, audio.duration || seconds));
     audio.currentTime = bounded;
+    lastPositionRef.current = bounded;
     setPosition(bounded);
     lastProgressAtRef.current = Date.now();
   }, []);
@@ -454,6 +546,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     // Cleared first: the pause below fires a handler that reports, and with no episode
     // in hand it has nothing to report.
     episodeRef.current = null;
+    playIntentRef.current = false;
     if (audio) {
       audio.pause();
       loadGenRef.current += 1;
@@ -469,7 +562,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
 
   const stop = useCallback(() => {
     const audio = audioRef.current;
-    if (audio) reportPosition(audio.currentTime, { force: true });
+    if (audio && audio.readyState > 0) reportPosition(audio.currentTime, { force: true });
     unload();
   }, [reportPosition, unload]);
 
@@ -490,7 +583,8 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
 
       const decision = decideHandover(
         {
-          position: audio.currentTime,
+          // An element being reloaded reports zero until its audio arrives.
+          position: audio.readyState === 0 ? lastPositionRef.current : audio.currentTime,
           paused: audio.paused,
           resumedAgoMs: resumedAtRef.current === null ? null : Date.now() - resumedAtRef.current,
         },
@@ -502,6 +596,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         queryClient.invalidateQueries({ queryKey: ["queue"] });
       } else if (decision.kind === "seek") {
         audio.currentTime = decision.to;
+        lastPositionRef.current = decision.to;
         setPosition(decision.to);
         // Already the server's, so not something to send back to it.
         lastReportedRef.current = Math.floor(decision.to);
@@ -581,10 +676,13 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     if (!audio) return;
 
     const onPlay = () => {
+      playIntentRef.current = true;
       setPlaying(true);
       setSessionActive(true);
     };
     const onPause = () => {
+      // A browser pauses an element as it fails. That is not a request to stop.
+      if (!audio.error) playIntentRef.current = false;
       setPlaying(false);
       // Dropped so the gap while paused is not counted when playback resumes.
       lastTickRef.current = null;
@@ -604,11 +702,23 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       // nobody listened to the part that was skipped.
       const previous = lastTickRef.current;
       lastTickRef.current = audio.currentTime;
+      // Zero is what a reloaded element reports until it is sent back to its place, which
+      // is exactly when this is needed.
+      if (audio.currentTime > 0) lastPositionRef.current = audio.currentTime;
       if (previous !== null && !audio.paused) {
         const advanced = audio.currentTime - previous;
         if (advanced > 0 && advanced <= MAX_TICK_SECONDS) {
           listenedRef.current += advanced;
           lastProgressAtRef.current = Date.now();
+          // Audio is coming out, so whatever was wrong is not wrong now.
+          setError(null);
+          if (recoveryRef.current > 0) {
+            steadyRef.current += advanced;
+            if (steadyRef.current >= RECOVERY_RESET_SECONDS) {
+              recoveryRef.current = 0;
+              steadyRef.current = 0;
+            }
+          }
         }
       }
 
@@ -682,8 +792,35 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     const onWaiting = () => setBuffering(true);
     const onPlaying = () => setBuffering(false);
     const onError = () => {
+      const failure = audio.error;
+      // The browser's own account of it, which is the only place the cause is written.
+      console.error("audio element failed", failure?.code, failure?.message);
+      if (!episodeRef.current) return;
+
+      // A failed element stays failed. Left alone, the episode is unplayable until the
+      // page is reloaded, though loading the same address again works at once -- so that
+      // is done here, from where it stopped, a few times before anything is said.
+      if (recoveryRef.current < MAX_STREAM_RECOVERIES) {
+        const delay = RECOVERY_DELAYS_MS[recoveryRef.current] ?? 0;
+        recoveryRef.current += 1;
+        steadyRef.current = 0;
+        const generation = loadGenRef.current;
+        setBuffering(playIntentRef.current);
+        window.setTimeout(() => {
+          // Something else has loaded since -- another episode, a stop, a press of play.
+          if (loadGenRef.current !== generation) return;
+          reload(playIntentRef.current);
+        }, delay);
+        return;
+      }
+
       setBuffering(false);
-      setError("Playback failed. The episode may no longer be available from the publisher.");
+      setPlaying(false);
+      setError(
+        failure?.code === MEDIA_ERR_SRC_NOT_SUPPORTED
+          ? "Playback failed. The episode may no longer be available from the publisher."
+          : "Playback was interrupted. Press play to try again.",
+      );
     };
     const finish = () => {
       reportPosition(audio.duration || 0, { played: true, force: true });
@@ -735,21 +872,11 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
 
       if (shortfall && recoveryRef.current < MAX_STREAM_RECOVERIES) {
         recoveryRef.current += 1;
+        steadyRef.current = 0;
         // Ask for the audio again from where we stopped. The element has decided this
         // resource is finished, so it needs a fresh load rather than another seek.
-        const resumeAt = audio.currentTime;
-        const wasPlaying = !audio.paused;
-        const generation = ++loadGenRef.current;
-        audio.load();
-        const resume = () => {
-          if (loadGenRef.current !== generation) return;
-          if (Number.isFinite(audio.duration) && resumeAt < audio.duration) {
-            audio.currentTime = resumeAt;
-          }
-          if (wasPlaying) void audio.play().catch(() => undefined);
-        };
-        if (audio.readyState >= 1) resume();
-        else audio.addEventListener("loadedmetadata", resume, { once: true });
+        lastPositionRef.current = audio.currentTime;
+        reload(playIntentRef.current);
         return;
       }
 
@@ -785,7 +912,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       audio.removeEventListener("error", onError);
       audio.removeEventListener("ended", onEnded);
     };
-  }, [play, reportPosition]);
+  }, [play, reload, reportPosition]);
 
   // Periodic position reporting while playing.
   useEffect(() => {
@@ -793,6 +920,9 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     const timer = window.setInterval(() => {
       const audio = audioRef.current;
       if (!audio) return;
+      // Nothing loaded: the element is between sources, or being reloaded after a
+      // failure, and the zero it reports is not a place anyone listened to.
+      if (audio.readyState === 0) return;
 
       // Some encodings never fire `ended`; treat the last few seconds as finished so an
       // episode does not sit at 99% forever.
@@ -816,6 +946,8 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       const audio = audioRef.current;
       const current = episodeRef.current;
       if (!audio || !current) return;
+      // Nothing loaded, so no position to speak of: see the periodic report.
+      if (audio.readyState === 0) return;
       // A keepalive fetch outlives the page the way a beacon does, and unlike a beacon it
       // can say PUT. sendBeacon can only POST, and the state route only takes PUT, so
       // the "last write" this used to send was answered 405 every single time.
