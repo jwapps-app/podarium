@@ -7,7 +7,7 @@ import { RefreshIcon } from "../components/Icons";
 import { Empty, ErrorNotice, LoadMore, Loading } from "../components/Loading";
 import { formatRelativeExact } from "../lib/format";
 import { isNewArrival } from "../lib/newness";
-import { PLAYBACK_RATES } from "../lib/player";
+import { ratesIncluding } from "../lib/player";
 import { useEpisodePages, useFeed, useFeedActions, useQueue, useSettings } from "../lib/queries";
 import { toPlainText } from "../lib/sanitize";
 import type { RetentionMode } from "../lib/types";
@@ -363,7 +363,7 @@ function FeedSettings({
           <option value="">
             {globalRate === undefined ? "Inherit global" : `Inherit global (${globalRate}\u00d7)`}
           </option>
-          {PLAYBACK_RATES.map((value) => (
+          {ratesIncluding(rate === "" ? null : Number(rate)).map((value) => (
             <option key={value} value={value}>
               {value}&times;
             </option>

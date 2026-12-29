@@ -8,7 +8,7 @@ import { api } from "../lib/api";
 import { describeSubscription, urlBase64ToUint8Array } from "../lib/offline";
 import { useOffline } from "../lib/offlineStore";
 import { formatBytes, formatRelativeExact } from "../lib/format";
-import { PLAYBACK_RATES } from "../lib/player";
+import { ratesIncluding } from "../lib/player";
 import { useAuth } from "../lib/auth";
 import { useSettings, useStorage } from "../lib/queries";
 import type { CreatedApiToken, OpmlImportResult, RetentionMode, TotpSetup } from "../lib/types";
@@ -444,7 +444,7 @@ function GlobalSettings({ initial }: { initial: GlobalValues }) {
       <div className="field">
         <label htmlFor="rate">Default playback speed</label>
         <select id="rate" value={rate} onChange={(event) => setRate(event.target.value)}>
-          {PLAYBACK_RATES.map((value) => (
+          {ratesIncluding(Number(rate)).map((value) => (
             <option key={value} value={value}>
               {value}&times;{value === 1 ? " (normal)" : ""}
             </option>

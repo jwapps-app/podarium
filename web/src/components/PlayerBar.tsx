@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 
 import { upNext } from "../lib/upNext";
 import { formatClock } from "../lib/format";
-import { PLAYBACK_RATES, usePlayer, usePlayerProgress } from "../lib/player";
+import { nextRate, usePlayer, usePlayerProgress } from "../lib/player";
 import { useFeeds, useQueue } from "../lib/queries";
 import type { Episode } from "../lib/types";
 import { Artwork } from "./Artwork";
@@ -41,11 +41,8 @@ export function PlayerControls({ featured = false }: { featured?: boolean }) {
   const feed = feeds?.find((candidate) => candidate.id === episode.feed_id);
   const duration = progress.duration || episode.duration_seconds || 0;
 
-  const cycleRate = () => {
-    const index = PLAYBACK_RATES.indexOf(player.playbackRate);
-    // An unlisted rate (an older saved default, say) steps to the start rather than sticking.
-    player.setPlaybackRate(PLAYBACK_RATES[(index + 1) % PLAYBACK_RATES.length]);
-  };
+  // An unlisted rate (one set in the iOS app, say) steps to the next one above it.
+  const cycleRate = () => player.setPlaybackRate(nextRate(player.playbackRate));
 
   const playPause = (
     <button

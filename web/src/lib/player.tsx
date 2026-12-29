@@ -30,6 +30,22 @@ const COMPLETION_TAIL_SECONDS = 5;
  *  and coarser above it where they are not. */
 export const PLAYBACK_RATES = [0.8, 0.9, 1, 1.1, 1.2, 1.25, 1.5, 1.75, 2, 2.5, 3];
 
+/** The offered speeds, plus the one in use if it is not among them: the iOS app offers
+ *  tenths this list does not, and a show set to 1.3x there arrives here as 1.3. A select
+ *  with no option for its own value shows a different one. */
+export function ratesIncluding(current: number | null | undefined): number[] {
+  if (current == null || !Number.isFinite(current) || PLAYBACK_RATES.includes(current)) {
+    return PLAYBACK_RATES;
+  }
+  return [...PLAYBACK_RATES, current].sort((a, b) => a - b);
+}
+
+/** The next speed up for the button that cycles, and round to the slowest after the
+ *  fastest. From a speed that is not on the list, the next one above it. */
+export function nextRate(current: number): number {
+  return PLAYBACK_RATES.find((rate) => rate > current + 0.001) ?? PLAYBACK_RATES[0];
+}
+
 /** The most audio one timeupdate tick can plausibly represent.
  *
  *  timeupdate fires about four times a second, so a tick covers a quarter-second of audio
