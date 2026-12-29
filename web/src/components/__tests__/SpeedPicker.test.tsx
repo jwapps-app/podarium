@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 
@@ -22,6 +22,18 @@ describe("direct web playback speed selection", () => {
 
     expect(screen.queryByRole("menu")).toBeNull();
     expect(document.activeElement).toBe(screen.getByRole("button", { name: "Playback speed: 2.3×" }));
+  });
+
+  it("accepts an option click after focus clears, as requested in the Safari review", async () => {
+    const user = userEvent.setup();
+    render(<PlayerSpeed />);
+
+    await user.click(screen.getByRole("button", { name: "Playback speed: 1.25×" }));
+    const selected = screen.getByRole("menuitemradio", { checked: true });
+    act(() => selected.blur());
+    fireEvent.click(screen.getByRole("menuitemradio", { name: "1.3×" }));
+
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Playback speed: 1.3×" }));
   });
 
   it("moves to the next higher option without applying it until Enter", async () => {

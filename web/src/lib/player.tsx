@@ -27,7 +27,9 @@ const POSITION_REPORT_INTERVAL_MS = 15_000;
 const COMPLETION_TAIL_SECONDS = 5;
 
 // Integer tenths keep saved decimal rates equal to the corresponding options.
-export const PLAYBACK_RATES = Array.from({ length: 26 }, (_, index) => (index + 5) / 10);
+export const PLAYBACK_RATES = Array.from({ length: 26 }, (_, index) => (index + 5) / 10)
+  .concat(1.25, 1.75)
+  .sort((a, b) => a - b);
 
 // A select with no option for its saved value would display a different speed.
 export function ratesIncluding(current: number | null | undefined): number[] {

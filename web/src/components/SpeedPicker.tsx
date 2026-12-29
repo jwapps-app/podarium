@@ -61,7 +61,8 @@ export function SpeedPicker({ rate, onChange }: { rate: number; onChange: (rate:
 
   return (
     <div className="rate-picker" ref={root} onBlur={(event) => {
-      if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false);
+      // Safari can clear focus before dispatching an option click. Outside clicks are handled on pointerdown.
+      if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) setOpen(false);
     }}>
       <button
         ref={trigger} type="button" className="btn btn-sm rate-btn"
