@@ -3,11 +3,12 @@ import { Link } from "react-router-dom";
 
 import { upNext } from "../lib/upNext";
 import { formatClock } from "../lib/format";
-import { nextRate, usePlayer, usePlayerProgress } from "../lib/player";
+import { usePlayer, usePlayerProgress } from "../lib/player";
 import { useFeeds, useQueue } from "../lib/queries";
 import type { Episode } from "../lib/types";
 import { Artwork } from "./Artwork";
 import { Scrubber } from "./Scrubber";
+import { SpeedPicker } from "./SpeedPicker";
 import { Back10Icon, ChevronUpIcon, CloseIcon, QueueIcon, Forward30Icon, PauseIcon, PlayIcon } from "./Icons";
 
 export function PlayerBar() {
@@ -40,9 +41,6 @@ export function PlayerControls({ featured = false }: { featured?: boolean }) {
   const episode = player.episode;
   const feed = feeds?.find((candidate) => candidate.id === episode.feed_id);
   const duration = progress.duration || episode.duration_seconds || 0;
-
-  // An unlisted rate (one set in the iOS app, say) steps to the next one above it.
-  const cycleRate = () => player.setPlaybackRate(nextRate(player.playbackRate));
 
   const playPause = (
     <button
@@ -126,9 +124,7 @@ export function PlayerControls({ featured = false }: { featured?: boolean }) {
             first. Only one of the two is ever in the document -- the other is display:none,
             so it leaves the accessibility tree with it. */}
         <span className="player-play-compact">{playPause}</span>
-        <button className="btn btn-sm rate-btn" onClick={cycleRate} title="Playback speed">
-          {player.playbackRate}×
-        </button>
+        <SpeedPicker rate={player.playbackRate} onChange={player.setPlaybackRate} />
         {!featured && (
           <Link className="btn-icon player-queue" to="/queue" aria-label="Open queue" title="Open queue">
             <QueueIcon />

@@ -825,7 +825,50 @@ button.episode-title {
 /* Shown only where the centred cluster is hidden -- see the 560px block. */
 .player-play-compact { display: none; }
 
-.rate-btn { min-width: 44px; font-variant-numeric: tabular-nums; font-size: 12.5px; }
+.rate-picker { position: relative; flex: none; }
+.rate-btn { min-width: 44px; gap: 4px; padding-inline: 6px; font-variant-numeric: tabular-nums; font-size: 12.5px; }
+.rate-caret {
+  border: solid currentColor;
+  border-width: 0 1px 1px 0;
+  width: 5px;
+  height: 5px;
+  transform: translateY(-1px) rotate(45deg);
+}
+.rate-options {
+  position: absolute;
+  z-index: 30;
+  bottom: calc(100% + 6px);
+  inset-inline-start: 0;
+  width: 112px;
+  max-height: min(264px, 40vh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 5px;
+  background: var(--bg-raised);
+  color: var(--text);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+.rate-options button {
+  display: flex;
+  justify-content: space-between;
+  width: 100%;
+  min-height: 36px;
+  padding: 7px 9px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+.rate-options button:hover, .rate-options button:focus-visible { background: var(--bg-hover); }
+.rate-options [aria-checked="true"] { color: var(--accent); font-weight: 650; }
+.docked-player .rate-options, .featured-player .rate-options { inset-inline: auto 0; }
+.featured-player .rate-options { top: calc(100% + 6px); bottom: auto; color: inherit; }
+
 
 /* ---------------------------------------------------------------- now playing */
 
@@ -1668,7 +1711,7 @@ button.player-title:hover { color: var(--accent); }
   .featured-player .player-right { position: static; flex-direction: column; gap: 14px; }
   .featured-player .player-play-compact { display: inline-flex; }
   .featured-player .player-buttons, .featured-player .player-time { display: none; }
-  .featured-player .rate-btn { display: none; } /* available from Now Playing */
+  .featured-player .rate-picker { display: none; } /* available from Now Playing */
   .library-player { margin-bottom: 16px; }
 }
 @media (max-width: 370px) {

@@ -451,7 +451,7 @@ function GlobalSettings({ initial }: { initial: GlobalValues }) {
           ))}
         </select>
         <div className="field-hint">
-          Every episode starts at this speed. The player&rsquo;s speed button still changes
+          Every episode starts at this speed. The player&rsquo;s speed menu still changes
           it for the current session without touching this default.
         </div>
       </div>
