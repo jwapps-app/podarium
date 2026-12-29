@@ -370,7 +370,7 @@ function FeedSettings({
           ))}
         </select>
         <div className="field-hint">
-          Every episode of this show starts at this speed. The player&rsquo;s speed button
+          Every episode of this show starts at this speed. The player&rsquo;s speed menu
           still overrides it for the episode you are listening to.
         </div>
       </div>

@@ -26,13 +26,10 @@ const POSITION_REPORT_INTERVAL_MS = 15_000;
  *  silence mean `ended` sometimes never fires cleanly. */
 const COMPLETION_TAIL_SECONDS = 5;
 
-/** Offered speeds. Fine-grained near 1x, where small changes are actually perceptible,
- *  and coarser above it where they are not. */
-export const PLAYBACK_RATES = [0.8, 0.9, 1, 1.1, 1.2, 1.25, 1.5, 1.75, 2, 2.5, 3];
+// Integer tenths keep saved decimal rates equal to the corresponding options.
+export const PLAYBACK_RATES = Array.from({ length: 26 }, (_, index) => (index + 5) / 10);
 
-/** The offered speeds, plus the one in use if it is not among them: the iOS app offers
- *  tenths this list does not, and a show set to 1.3x there arrives here as 1.3. A select
- *  with no option for its own value shows a different one. */
+// A select with no option for its saved value would display a different speed.
 export function ratesIncluding(current: number | null | undefined): number[] {
   if (current == null || !Number.isFinite(current) || PLAYBACK_RATES.includes(current)) {
     return PLAYBACK_RATES;
@@ -40,10 +37,10 @@ export function ratesIncluding(current: number | null | undefined): number[] {
   return [...PLAYBACK_RATES, current].sort((a, b) => a - b);
 }
 
-/** The next speed up for the button that cycles, and round to the slowest after the
- *  fastest. From a speed that is not on the list, the next one above it. */
-export function nextRate(current: number): number {
-  return PLAYBACK_RATES.find((rate) => rate > current + 0.001) ?? PLAYBACK_RATES[0];
+export function nextRate(current: number, options = PLAYBACK_RATES): number {
+  const index = options.indexOf(current);
+  if (index !== -1) return options[(index + 1) % options.length];
+  return options.find((rate) => rate > current + 0.001) ?? options[0];
 }
 
 /** The most audio one timeupdate tick can plausibly represent.

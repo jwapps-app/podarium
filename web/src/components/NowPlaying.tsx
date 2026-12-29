@@ -6,12 +6,13 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../lib/api";
 import { nextChapterTarget, previousChapterTarget } from "../lib/chapters";
 import { formatClock, formatDate, formatDuration } from "../lib/format";
-import { nextRate, usePlayer, usePlayerProgress } from "../lib/player";
+import { usePlayer, usePlayerProgress } from "../lib/player";
 import { useEpisodeActions, useFeeds, useQueue } from "../lib/queries";
 import { audioVersion } from "../lib/audioVersion";
 import { podlinkEpisodeUrl } from "../lib/share";
 import { Artwork } from "./Artwork";
 import { Scrubber } from "./Scrubber";
+import { SpeedPicker } from "./SpeedPicker";
 import { ShareButton } from "./ShareButton";
 import { ShowNotes } from "./ShowNotes";
 import {
@@ -91,8 +92,6 @@ export function NowPlaying() {
   const shareUrl = podlinkEpisodeUrl(feed?.feed_url, episode.guid);
 
   const upcoming = upNext(queue, episode.id, 4);
-
-  const cycleRate = () => player.setPlaybackRate(nextRate(player.playbackRate));
 
   return (
     <div className="now-playing" role="dialog" aria-modal="true" aria-label="Now playing">
@@ -216,9 +215,7 @@ export function NowPlaying() {
           </div>
 
           <div className="np-actions">
-            <button className="btn btn-sm rate-btn" onClick={cycleRate} title="Playback speed">
-              {player.playbackRate}&times;
-            </button>
+            <SpeedPicker rate={player.playbackRate} onChange={player.setPlaybackRate} />
             <SleepTimerButton />
             <button
               className={`btn-icon${queued ? " on" : ""}`}
