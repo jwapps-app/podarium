@@ -94,6 +94,10 @@ interface PlayerValue {
   expanded: boolean;
 
   play: (episode: Episode) => void;
+  /** Play from a place asked for by name -- a time tapped in the show notes -- whatever
+   *  is loaded and wherever the episode was left. Seconds on the clock of the copy at
+   *  the episode's stream_url. */
+  playAt: (episode: Episode, seconds: number) => void;
   toggle: () => void;
   /** Explicit transport, for callers where "the other one" is not what was asked for. */
   resume: () => void;
@@ -340,7 +344,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
    *  playback error the user never caused.
    */
   const cue = useCallback(
-    (next: Episode, { autoplay }: { autoplay: boolean }) => {
+    (next: Episode, { autoplay, at }: { autoplay: boolean; at?: number }) => {
       const audio = audioRef.current;
       if (!audio) return;
 
@@ -374,9 +378,9 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       playIntentRef.current = autoplay;
       lastTickRef.current = null;
       setEpisode(next);
-      setPosition(next.position_seconds);
+      setPosition(at ?? next.position_seconds);
       setDuration(next.duration_seconds ?? 0);
-      lastReportedRef.current = next.position_seconds;
+      lastReportedRef.current = Math.floor(at ?? next.position_seconds);
 
       // Moving to a different show adopts that show's speed. Moving within one show does
       // not: the queue advancing to the next episode of the same podcast should not undo a
@@ -403,7 +407,8 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       // past the intro, and jumping forward from there would lose your place.
       const intro = feedSkipsRef.current.get(next.feed_id)?.intro ?? 0;
       const resumeAt = next.played ? 0 : next.position_seconds;
-      const startAt = resumeAt > 0 ? resumeAt : intro;
+      // A place asked for by name wins over both, the very start included.
+      const startAt = at ?? (resumeAt > 0 ? resumeAt : intro);
       lastPositionRef.current = startAt;
       const begin = () => {
         if (loadGenRef.current !== generation) return;
@@ -479,6 +484,37 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       seek(audio.currentTime + delta);
     },
     [seek],
+  );
+
+  const playAt = useCallback(
+    (next: Episode, seconds: number) => {
+      const audio = audioRef.current;
+      if (!audio) return;
+      const at = Math.max(0, seconds);
+
+      if (episodeRef.current?.id !== next.id) {
+        cue(next, { autoplay: true, at });
+      } else if (audio.error || audio.readyState === 0) {
+        // Nothing loaded to seek in: load it again, and begin at the place asked for.
+        recoveryRef.current = 0;
+        steadyRef.current = 0;
+        playIntentRef.current = true;
+        lastPositionRef.current = at;
+        setPosition(at);
+        setError(null);
+        setBuffering(true);
+        reload(true);
+      } else {
+        seek(at);
+        if (audio.paused) void audio.play().catch((cause) => setError(String(cause)));
+      }
+
+      // Chosen here and now. The server is told at once, so that neither its answer to
+      // a question already asked nor another device resumes from where this used to be.
+      resumedAtRef.current = null;
+      reportPosition(at, { force: true });
+    },
+    [cue, reload, reportPosition, seek],
   );
 
   const setPlaybackRate = useCallback((rate: number) => {
@@ -1069,6 +1105,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       playbackRate,
       expanded,
       play,
+      playAt,
       toggle,
       resume,
       pause,
@@ -1084,7 +1121,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     }),
     [
       episode, playing, buffering, error, playbackRate, expanded,
-      play, toggle, resume, pause, seek, skip, setPlaybackRate, stop, setAdvanceHandler,
+      play, playAt, toggle, resume, pause, seek, skip, setPlaybackRate, stop, setAdvanceHandler,
       sleepMinutes, sleepAtEnd, setSleepTimer,
     ],
   );

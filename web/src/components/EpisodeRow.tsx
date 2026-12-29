@@ -7,11 +7,11 @@ import { api } from "../lib/api";
 import { usePlayer, usePlayerProgress } from "../lib/player";
 import { useOffline } from "../lib/offlineStore";
 import { useEpisodeActions } from "../lib/queries";
-import { sanitizeHtml } from "../lib/sanitize";
 import { podlinkEpisodeUrl } from "../lib/share";
 import type { Episode } from "../lib/types";
 import { Artwork } from "./Artwork";
 import { ShareButton } from "./ShareButton";
+import { ShowNotes } from "./ShowNotes";
 import {
   CheckIcon,
   DeviceIcon,
@@ -157,12 +157,7 @@ export function EpisodeRow({ episode, showTitle, feedUrl, queued, isNew }: Props
         )}
 
         {expanded && notesHtml ? (
-          <div
-            className="episode-notes"
-            /* Sanitised in sanitize.ts: every subresource-fetching element is stripped so
-               show notes cannot pull an image straight from a publisher CDN. */
-            dangerouslySetInnerHTML={{ __html: sanitizeHtml(notesHtml) }}
-          />
+          <ShowNotes episode={episode} html={notesHtml} />
         ) : null}
       </div>
 

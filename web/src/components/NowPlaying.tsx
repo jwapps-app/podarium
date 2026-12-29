@@ -8,12 +8,12 @@ import { nextChapterTarget, previousChapterTarget } from "../lib/chapters";
 import { formatClock, formatDate, formatDuration } from "../lib/format";
 import { PLAYBACK_RATES, usePlayer, usePlayerProgress } from "../lib/player";
 import { useEpisodeActions, useFeeds, useQueue } from "../lib/queries";
-import { sanitizeHtml } from "../lib/sanitize";
 import { audioVersion } from "../lib/audioVersion";
 import { podlinkEpisodeUrl } from "../lib/share";
 import { Artwork } from "./Artwork";
 import { Scrubber } from "./Scrubber";
 import { ShareButton } from "./ShareButton";
+import { ShowNotes } from "./ShowNotes";
 import {
   Back10Icon,
   BookmarkIcon,
@@ -309,11 +309,7 @@ export function NowPlaying() {
           {notesHtml ? (
             <section className="np-section">
               <h2 className="np-section-title">Show notes</h2>
-              <div
-                className="episode-notes"
-                /* Sanitised: an <img> in a publisher's notes would fetch from their CDN. */
-                dangerouslySetInnerHTML={{ __html: sanitizeHtml(notesHtml) }}
-              />
+              <ShowNotes episode={episode} html={notesHtml} />
             </section>
           ) : null}
         </aside>

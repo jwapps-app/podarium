@@ -297,3 +297,90 @@ describe("play pressed on a failed element", () => {
     expect(audio.paused).toBe(false);
   });
 });
+
+/** A time tapped in the show notes is a place asked for by name: it wins over where the
+ *  episode was left, on this device or any other. */
+describe("playing from a time written in the show notes", () => {
+  const partWay = { ...episode, position_seconds: 1200 } as Episode;
+
+  it("starts an episode that is not loaded at that time, not where it was left", () => {
+    act(() => player.playAt(partWay, 750));
+    act(() => audio.arrive());
+
+    expect(audio.currentTime).toBe(750);
+    expect(audio.paused).toBe(false);
+    expect(server.setState).toHaveBeenLastCalledWith(
+      15275,
+      expect.objectContaining({ position_seconds: 750 }),
+    );
+  });
+
+  it("goes to the very start when that is the time, intro skip or not", () => {
+    act(() => player.playAt(partWay, 0));
+    act(() => audio.arrive());
+
+    expect(audio.currentTime).toBe(0);
+    expect(audio.paused).toBe(false);
+  });
+
+  it("moves what is already playing without loading it again", () => {
+    listenTo(473);
+    const loads = audio.loads;
+
+    act(() => player.playAt(episode, 750));
+
+    expect(audio.loads).toBe(loads);
+    expect(audio.currentTime).toBe(750);
+    expect(audio.paused).toBe(false);
+  });
+
+  it("plays from there when the episode was paused, and is not taken back by the server", async () => {
+    listenTo(473);
+    act(() => player.pause());
+    // Play pressed a moment ago: the window in which the server's answer may still
+    // move the playhead is open.
+    await act(async () => {
+      player.resume();
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    act(() => player.pause());
+    // Another device, or this one a moment ago: the server still says the old place.
+    server.position.mockResolvedValue({
+      position_seconds: 473, played: false, audio_version: "o", changed_at: null,
+    });
+
+    act(() => player.playAt(episode, 750));
+    await act(async () => {
+      window.dispatchEvent(new Event("focus"));
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    expect(audio.paused).toBe(false);
+    expect(audio.currentTime).toBe(750);
+    expect(server.setState).toHaveBeenLastCalledWith(
+      15275,
+      expect.objectContaining({ position_seconds: 750 }),
+    );
+  });
+
+  it("loads a failed episode again and begins at that time", () => {
+    listenTo(473);
+    act(() => audio.fail());
+    act(() => vi.advanceTimersByTime(0));
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      act(() => audio.failToLoad());
+      act(() => vi.advanceTimersByTime(10_000));
+    }
+    const loads = audio.loads;
+
+    act(() => player.playAt(episode, 750));
+
+    expect(audio.loads).toBe(loads + 1);
+    expect(player.error).toBeNull();
+    act(() => audio.arrive());
+    expect(audio.currentTime).toBe(750);
+    expect(audio.paused).toBe(false);
+  });
+});

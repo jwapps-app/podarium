@@ -606,6 +606,21 @@ button.episode-title {
 .episode-notes :is(p, ul, ol) { margin: 0 0 9px; }
 .episode-notes :is(p, ul, ol):last-child { margin-bottom: 0; }
 .episode-notes a { color: var(--accent); }
+/* A time written in the notes: plays from there. Reads as a link, because that is
+   what it is to whoever taps it, and keeps the figures the notes were written in. */
+.episode-notes .note-time {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--accent) 45%, transparent);
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+.episode-notes .note-time:hover { text-decoration-color: currentColor; }
 
 .episode-actions { display: flex; align-items: flex-start; gap: 2px; flex: none; }
 

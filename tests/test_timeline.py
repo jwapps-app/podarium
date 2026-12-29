@@ -180,3 +180,38 @@ class TestAskingWhereAnEpisodeIs:
         client, episode = trimmed
         answer = (await client.get(f"/api/episodes/{episode.id}/position")).json()
         assert answer["position_seconds"] == 0 and answer["played"] is False and answer["changed_at"] is None
+
+
+class TestTimesWrittenInShowNotes:
+    """A publisher's "12:30" is on the publisher's clock; a player needs it on its own."""
+
+    async def test_each_time_comes_back_on_the_clock_of_the_copy_named(self, trimmed):
+        client, episode = trimmed
+        params = {"at": [50, 200, 400], "v": "p"}
+        on_trimmed = (await client.get(f"/api/episodes/{episode.id}/clock", params=params)).json()
+        on_original = (
+            await client.get(f"/api/episodes/{episode.id}/clock", params={**params, "v": "o"})
+        ).json()
+        served = (await client.get(f"/api/episodes/{episode.id}/clock", params={"at": [50, 200, 400]})).json()
+
+        assert on_trimmed == {"audio_version": "p", "seconds": [50, 190, 385]}
+        assert on_original == {"audio_version": "o", "seconds": [50, 200, 400]}
+        assert served == on_trimmed
+
+    async def test_a_time_past_the_end_is_not_a_moment_in_the_episode(self, trimmed):
+        client, episode = trimmed
+        answer = (await client.get(f"/api/episodes/{episode.id}/clock", params={"at": [999, 1000, 34200]})).json()
+        assert answer["seconds"] == [964, None, None]
+
+    async def test_an_episode_with_no_trimmed_copy_keeps_the_publishers_clock(self, session, trimmed):
+        client, episode = trimmed
+        episode.processed_path = None
+        await session.commit()
+        answer = (await client.get(f"/api/episodes/{episode.id}/clock", params={"at": [400], "v": "p"})).json()
+        assert answer == {"audio_version": "o", "seconds": [400]}
+
+    async def test_nothing_asked_is_nothing_answered_and_a_flood_is_refused(self, trimmed):
+        client, episode = trimmed
+        assert (await client.get(f"/api/episodes/{episode.id}/clock")).json()["seconds"] == []
+        flood = await client.get(f"/api/episodes/{episode.id}/clock", params={"at": list(range(201))})
+        assert flood.status_code == 422

@@ -302,6 +302,52 @@ async def get_position(
     )
 
 
+class ClockOut(BaseModel):
+    # The clock the seconds are on: the copy the client named, or the served one.
+    audio_version: str
+    # One answer per second asked about, in the order asked. None where the publisher's
+    # second is past the end of the episode, and so is not a moment in it at all.
+    seconds: list[int | None]
+
+
+# A page of show notes lists a dozen or two times. Far more than that is not show notes.
+MAX_CLOCK_TIMES = 200
+
+
+@router.get("/{episode_id}/clock", response_model=ClockOut)
+async def get_clock(
+    episode_id: int,
+    at: list[int] = Query(default_factory=list, max_length=MAX_CLOCK_TIMES),
+    v: Literal["o", "p"] | None = Query(default=None),
+    _: User = Depends(current_user),
+    session: AsyncSession = Depends(get_session),
+) -> ClockOut:
+    """Seconds on the publisher's clock, on the clock of the copy the caller holds.
+
+    Show notes say "12:30" about the file the publisher made. On a trimmed copy that
+    moment comes earlier, by however much silence was cut before it, and a player that
+    jumped to the written second would land late. Chapters are translated the same way;
+    these are the times a publisher wrote into the notes instead of marking as chapters.
+
+    A second past the end of the episode comes back as None: "9:30" in notes that mean
+    half past nine is not somewhere to jump to.
+    """
+    episode = await _get_episode_or_404(session, episode_id)
+    version = v or timeline.served_version(episode)
+    if version == timeline.PROCESSED and not episode.processed_path:
+        version = timeline.ORIGINAL
+    length = episode.source_duration_seconds or episode.duration_seconds
+    return ClockOut(
+        audio_version=version,
+        seconds=[
+            None
+            if second < 0 or (length and second >= length)
+            else timeline.on_clock(episode, second, version)
+            for second in at
+        ],
+    )
+
+
 @router.get("/{episode_id}/chapters", response_model=ChaptersOut)
 async def get_chapters(
     episode_id: int,

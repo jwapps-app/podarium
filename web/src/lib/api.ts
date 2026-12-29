@@ -237,6 +237,17 @@ export const api = {
   chapters: (id: number) =>
     request<{ chapters: Chapter[] }>(`/api/episodes/${id}/chapters`),
 
+  /** Seconds on the publisher's clock, on the clock of the copy named: one answer per
+   *  second asked, null where it is past the end of the episode. */
+  clock: (id: number, seconds: number[], version?: "o" | "p") => {
+    const search = new URLSearchParams();
+    for (const second of seconds) search.append("at", String(second));
+    if (version) search.set("v", version);
+    return request<{ audio_version: string; seconds: (number | null)[] }>(
+      `/api/episodes/${id}/clock?${search.toString()}`,
+    );
+  },
+
   download: (id: number) =>
     request<Episode>(`/api/episodes/${id}/download`, { method: "POST" }),
 
